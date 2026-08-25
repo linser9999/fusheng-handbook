@@ -1,0 +1,3437 @@
+/* ═══════════════════════════════════════════════════════════
+   浮生 · 手账 —— 视觉基底（第一步）
+   设计纲领：笔触稚拙、色彩氤氲、动效Q弹；
+             一切纹理均代码生成（SVG 噪点 / 渐变 / 内联图形），零外部图片。
+   ═══════════════════════════════════════════════════════════ */
+
+/* ───────────────────────── 一、设计变量 ───────────────────────── */
+:root {
+  /* 宣纸与墨色 */
+  --paper: #f7f1e2;          /* 洒金宣纸暖白 */
+  --paper-2: #efe6d2;        /* 深一层的旧纸色 */
+  --ink: #39342c;            /* 松烟墨 */
+  --ink-soft: #6e675a;       /* 淡墨 */
+  --ink-faint: #b0a792;      /* 更淡的墨（辅助文字） */
+
+  /* 黛蓝胭脂 */
+  --dai: #3d5a76;            /* 黛蓝（全完成） */
+  --dai-2: #5b7a96;
+  --rouge: #c95c74;          /* 胭脂（部分完成） */
+  --rouge-2: #e593a7;        /* 胭脂粉 */
+  --cinnabar: #c13f2f;       /* 朱砂红（主按钮 / 印章） */
+  --cinnabar-2: #a93426;
+  --bamboo: #5f8763;         /* 竹青（次要按钮） */
+  --bamboo-2: #7ba07f;
+  --gold: #b98a3e;           /* 洒金 */
+
+  /* 字体栈：默认系统楷体；字体加载完成由 html.font-*-ready 切换（见 index.html 加载脚本） */
+  --font-body: "KaiTi", "STKaiti", "Kaiti SC", "楷体", serif;
+  --font-title: "KaiTi", "STKaiti", "Kaiti SC", "楷体", serif;
+
+  /* 边栏宽度：装饰层依此避让，荷花/伞永不被计划栏遮挡 */
+  --sidebar-w: 218px;
+
+  /* 果冻弹性缓动（第二要务指定） */
+  --jelly: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* 噪点纹理（SVG feTurbulence 灰度噪点，叠加在纯色上制造绢布/纸张颗粒） */
+  --tex-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.6'/></svg>");
+}
+
+/* 字体加载完成后整体切换（一次性，无逐字闪烁） */
+html.font-body-ready  { --font-body: "LXGW WenKai", "KaiTi", "STKaiti", "Kaiti SC", "楷体", serif; }
+html.font-title-ready { --font-title: "slideyouran", "KaiTi", "STKaiti", "Kaiti SC", "楷体", serif; }
+
+/* ───────────────────────── 二、全局与宣纸基底 ───────────────────────── */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  overflow: hidden;              /* 桌面窗口式布局，内部区域各自滚动 */
+  font-family: var(--font-body);
+  color: var(--ink);
+  /* 洒金宣纸：金箔屑 + 纸纤维 + 纸面底色（全部代码生成） */
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 18%, rgba(185, 138, 62, 0.50), transparent 2.5px),
+    radial-gradient(1.1px 1.1px at 34% 62%, rgba(185, 138, 62, 0.38), transparent 2px),
+    radial-gradient(1.4px 1.4px at 58% 26%, rgba(185, 138, 62, 0.42), transparent 2.5px),
+    radial-gradient(1.0px 1.0px at 76% 48%, rgba(185, 138, 62, 0.30), transparent 2px),
+    radial-gradient(1.7px 1.7px at 88% 76%, rgba(185, 138, 62, 0.45), transparent 2.5px),
+    radial-gradient(1.0px 1.0px at 6% 82%, rgba(185, 138, 62, 0.32), transparent 2px),
+    radial-gradient(1.3px 1.3px at 47% 8%, rgba(185, 138, 62, 0.40), transparent 2.5px),
+    radial-gradient(1.0px 1.0px at 68% 88%, rgba(185, 138, 62, 0.30), transparent 2px),
+    repeating-linear-gradient(0deg, rgba(61, 58, 51, 0.018) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, #f8f2e3 0%, #f4ecda 55%, #f0e6d0 100%);
+  background-size:
+    540px 460px, 540px 460px, 540px 460px, 540px 460px,
+    540px 460px, 540px 460px, 540px 460px, 540px 460px,
+    auto, auto;
+}
+
+/* 全局纸张颗粒（覆盖一切内容的细噪） */
+body::before {
+  content: "";
+  position: fixed; inset: 0;
+  background-image: var(--tex-noise);
+  opacity: 0.05;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* 旧纸晕染（四角微微发黄的岁月感） */
+body::after {
+  content: "";
+  position: fixed; inset: 0;
+  background: radial-gradient(120% 92% at 50% 32%, transparent 58%, rgba(150, 120, 80, 0.08) 100%);
+  pointer-events: none;
+  z-index: 4;
+}
+
+::selection { background: rgba(201, 92, 116, 0.3); }
+:focus-visible { outline: 2px dashed rgba(61, 90, 118, 0.55); outline-offset: 3px; }
+button { font-family: inherit; }
+h1, h2 { font-family: var(--font-title); font-weight: normal; }
+[hidden] { display: none !important; }
+
+/* 滚动条：极细毛笔拖尾（墨色由深渐隐） */
+.view::-webkit-scrollbar { width: 6px; }
+.view::-webkit-scrollbar-track { background: transparent; }
+.view::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(57, 52, 44, 0.50), rgba(57, 52, 44, 0.06));
+  border-radius: 3px;
+}
+.view { scrollbar-width: thin; scrollbar-color: rgba(57, 52, 44, 0.4) transparent; }
+
+/* ───────────────────────── 三、应用骨架 ───────────────────────── */
+.app-shell {
+  position: relative;
+  display: flex;
+  height: 100vh;
+  z-index: 2;
+}
+
+/* 主舞台：三视图的翻页容器（3D 透视） */
+.stage {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  perspective: 1400px;
+}
+
+/* 每个视图都是舞台内的一张「书页」 */
+.view {
+  position: absolute; inset: 0;
+  display: none;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 34px 40px 44px;
+}
+.view.is-active,
+.view.is-leaving,
+.view.is-entering { display: block; }
+
+/* 古籍翻页：旧页左缘掀起、新页自右翻入（右 → 左） */
+.view.is-leaving {
+  z-index: 1;
+  transform-origin: left center;
+  animation: page-out 0.4s ease-in both;
+}
+.view.is-entering {
+  z-index: 2;
+  transform-origin: right center;
+  animation: page-in 0.7s var(--jelly) both;
+}
+@keyframes page-in {
+  from { transform: rotateY(-18deg) scale(0.95); opacity: 0.3; }
+  to   { transform: rotateY(0deg) scale(1); opacity: 1; }
+}
+@keyframes page-out {
+  to { transform: rotateY(12deg) scale(0.955); opacity: 0; }
+}
+
+/* 翻页生风：花瓣满屏飘落（2026-08-15 替代旧水墨大圆圈——廉价且晃眼晕眩；
+   .view-ink / ink-spread 已删）。
+   v3 满场落叶（用户：自然了，再多点、从上到下都有、稍密集）：外层 .turn-petal
+   只管匀速下落（linear，无变速无顿挫）+ 绽出淡出，落距≈整个舞台高；内层 svg
+   管钟摆式横摇（ease-in-out alternate 无限，只在两端极值速度归零，绝不中途刹停）。
+   部分花瓣负延迟出生（动画自中段起播，现身即在半空），新瓣自页顶续入——全场
+   从上到下同时有瓣。每片一套 CSS 变量由 app.js 随机注入：--py 落距、--sway 摆幅、
+   --ps 摆周期、--pd/--pdel 时长错拍 */
+.turn-petal {
+  position: absolute;
+  top: -36px;
+  width: 20px;
+  height: auto;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  animation: turn-petal-fall var(--pd, 4.2s) linear var(--pdel, 0.1s) both;
+}
+.turn-petal svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: turn-petal-sway var(--ps, 1s) ease-in-out infinite alternate;
+}
+@keyframes turn-petal-fall {
+  0%   { transform: translateY(0) scale(0.3); opacity: 0; }
+  4%   { opacity: 0.92; }
+  8%   { transform: translateY(calc(var(--py, 600px) * 0.05)) scale(1.08); opacity: 0.92; }
+  12%  { transform: translateY(calc(var(--py, 600px) * 0.09)) scale(1); opacity: 0.88; }
+  60%  { opacity: 0.82; }
+  100% { transform: translateY(var(--py, 600px)) scale(0.94); opacity: 0; }
+}
+@keyframes turn-petal-sway {
+  from { transform: translateX(calc(var(--sway, 26px) * -1)) rotate(-26deg); }
+  to   { transform: translateX(var(--sway, 26px)) rotate(30deg); }
+}
+
+/* ── 摊开的书：主舞台的「书页感」 ── */
+/* 左缘：书脊阴影 + 叠页亮边（像钉在书脊旁的一叠纸） */
+.stage::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 38px;
+  z-index: 6;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg,
+      rgba(255, 252, 240, 0.9) 0 2px, transparent 2px,
+      rgba(240, 232, 212, 0.7) 5px 6px, transparent 6px,
+      rgba(255, 252, 240, 0.5) 10px 11px, transparent 11px),
+    linear-gradient(90deg, rgba(47, 58, 72, 0.16), rgba(47, 58, 72, 0.05) 55%, transparent);
+}
+/* 右缘：自由页边，随风轻轻扇动 */
+.stage::after {
+  content: "";
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 16px;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 40%, rgba(255, 252, 240, 0.85));
+  box-shadow: -5px 0 12px rgba(61, 58, 51, 0.1);
+  transform-origin: left center;
+  animation: page-fan 11s ease-in-out infinite;
+}
+@keyframes page-fan {
+  0%, 100% { transform: skewY(0.35deg); }
+  50%      { transform: skewY(-0.35deg); }
+}
+/* 页上光影缓缓流过（如风拂书页） */
+.view::before {
+  content: "";
+  position: absolute; inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.5) 50%, transparent 58%);
+  background-size: 260% 100%;
+  animation: page-sheen 26s ease-in-out infinite;
+}
+@keyframes page-sheen {
+  0%   { background-position: 130% 0; }
+  55%  { background-position: -40% 0; }
+  100% { background-position: -40% 0; }
+}
+/* 翻页时的折缝阴影（随页落下消散） */
+.view.is-entering::after {
+  content: "";
+  position: absolute; inset: 0;
+  pointer-events: none;
+  background: linear-gradient(270deg, rgba(61, 58, 51, 0.16), transparent 32%);
+  animation: fold-shadow 0.8s ease-out both;
+}
+@keyframes fold-shadow {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+/* 当前页以书脊为轴，随风极轻微摆动 */
+.view.is-active:not(.is-entering):not(.is-leaving) {
+  animation: page-breathe 16s ease-in-out infinite;
+  transform-origin: left center;
+}
+@keyframes page-breathe {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(0.25deg); }
+}
+/* 页角折痕：右上角微微折起的一角纸 */
+.view.is-active:not(.is-entering):not(.is-leaving)::after {
+  content: "";
+  position: absolute;
+  top: 0; right: 0;
+  width: 34px; height: 34px;
+  background:
+    linear-gradient(225deg, transparent 45%, rgba(57, 52, 44, 0.14) 45%, rgba(57, 52, 44, 0.14) 52%, transparent 52%),
+    linear-gradient(225deg, transparent 50%, rgba(255, 252, 240, 0.9) 50%, rgba(240, 232, 212, 0.95) 100%);
+  box-shadow: -4px 4px 10px rgba(61, 58, 51, 0.18);
+  pointer-events: none;
+}
+/* 红绸书签：别在书页之间 */
+.book-ribbon {
+  position: absolute;
+  top: -8px;
+  right: 330px;
+  width: 18px;
+  height: 172px;
+  z-index: 7;
+  pointer-events: none;
+  background: linear-gradient(180deg, #c9556d, #a93426);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), 50% 100%, 0 calc(100% - 14px));
+  box-shadow: 0 6px 14px rgba(57, 52, 44, 0.25);
+  transform-origin: 50% 0;
+  animation: bookmark-sway 9s ease-in-out infinite;
+}
+@keyframes bookmark-sway {
+  0%, 100% { transform: rotate(1.8deg); }
+  50%      { transform: rotate(-1.8deg); }
+}
+
+/* 视图页头（日/周/月通用） */
+.view-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 26px;
+}
+.today-date, .view-title {
+  margin: 0 0 6px;
+  font-size: 32px;
+  letter-spacing: 4px;
+  color: var(--ink);
+}
+.view-title { font-size: 28px; }
+.today-caption {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: var(--ink-faint);
+}
+
+/* ───────────────────────── 四、四角装饰层 ───────────────────────── */
+/* 装饰只铺满主舞台区域（左侧让出边栏），缩小窗口也不会被计划栏遮挡 */
+.decor-layer {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  left: var(--sidebar-w);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  transition: left 0.45s ease;
+}
+.decor { position: absolute; }
+.decor.leaf { width: 84px; height: auto; }
+.decor.umbrella { width: 108px; height: auto; }
+
+/* 四角静置（微弱上下浮动） */
+.decor.tl  { top: 14px; left: 16px;  width: 96px; animation: lotus-float 6.2s ease-in-out infinite; }
+.decor.tl2 { top: 102px; left: 104px; width: 64px; animation: lotus-float 7.8s ease-in-out 0.6s infinite; }
+.decor.tr  { top: 10px; right: 176px; animation: umbrella-spin 28s linear infinite; }
+.decor.bl  { bottom: 12px; left: 12px; animation: umbrella-spin 58s linear infinite reverse; }
+.decor.bl2 { bottom: 16px; left: 130px; width: 84px; animation: lotus-float 7.4s ease-in-out 0.8s infinite; }
+.decor.br  { bottom: 10px; right: 20px; width: 92px; animation: lotus-float 5.6s ease-in-out 0.4s infinite; }
+
+@keyframes lotus-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-13px) rotate(3.5deg); }
+}
+/* 俯视油纸伞：缓转 + 沉浮，催眠 */
+@keyframes umbrella-spin {
+  0%   { transform: rotate(0deg) translate(0, 0); }
+  25%  { transform: rotate(90deg) translate(6px, -8px); }
+  50%  { transform: rotate(180deg) translate(0, 0); }
+  75%  { transform: rotate(270deg) translate(-6px, 8px); }
+  100% { transform: rotate(360deg) translate(0, 0); }
+}
+
+/* 随机飘落：花瓣左右摇曳、小伞边落边转（荷叶不参与坠落） */
+.decor.fall { top: -140px; }
+.decor.f1 { left: 7%;  width: 24px; animation: petal-fall 26s linear -8s infinite; }
+.decor.f3 { left: 77%; width: 20px; animation: petal-fall 31s linear -14s infinite; }
+/* 西湖远山与流云 */
+.decor-mountains {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 250px;
+  width: 100%;
+}
+/* 一叶扁舟：在湖上缓缓漂移 */
+.decor-boat {
+  position: absolute;
+  bottom: 20px;
+  left: 42%;
+  width: 112px;
+  animation: boat-drift 140s ease-in-out infinite alternate;
+}
+@keyframes boat-drift {
+  from { transform: translateX(-70px); }
+  to   { transform: translateX(70px); }
+}
+/* 搁笔：一支毛笔闲卧在角落 */
+.decor-brush {
+  position: absolute;
+  bottom: 30px;
+  right: 34px;
+  width: 150px;
+  transform: rotate(-2.5deg);
+  animation: brush-bob 9s ease-in-out infinite;
+}
+@keyframes brush-bob {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50%      { transform: rotate(-1.5deg) translateY(-3px); }
+}
+.decor-cloud {
+  position: absolute;
+  left: 4%; top: 24%;
+  width: 820px; height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(140, 160, 180, 0.13), transparent 65%);
+  filter: blur(28px);
+  animation: cloud-drift 70s ease-in-out infinite alternate;
+}
+@keyframes cloud-drift {
+  from { transform: translateX(-8%); }
+  to   { transform: translateX(26%); }
+}
+@keyframes petal-fall {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  6%   { opacity: 0.9; }
+  20%  { transform: translate3d(18px, 18vh, 0) rotate(52deg); }
+  40%  { transform: translate3d(-14px, 38vh, 0) rotate(118deg); }
+  60%  { transform: translate3d(16px, 58vh, 0) rotate(182deg); }
+  80%  { transform: translate3d(-12px, 78vh, 0) rotate(244deg); }
+  94%  { opacity: 0.8; }
+  100% { transform: translate3d(10px, 108vh, 0) rotate(310deg); opacity: 0; }
+}
+
+/* ───────────────────────── 五、左侧边栏 ───────────────────────── */
+.sidebar {
+  width: var(--sidebar-w);
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 30px 18px 26px;
+  /* 黛蓝织锦：洒金屑 + 菱纹暗花 + 深黛蓝渐变 */
+  background-image:
+    radial-gradient(1.2px 1.2px at 20% 24%, rgba(217, 184, 119, 0.28), transparent 2.2px),
+    radial-gradient(1px 1px at 62% 12%, rgba(217, 184, 119, 0.22), transparent 2px),
+    radial-gradient(1.4px 1.4px at 82% 55%, rgba(217, 184, 119, 0.25), transparent 2.4px),
+    radial-gradient(1px 1px at 38% 78%, rgba(217, 184, 119, 0.20), transparent 2px),
+    repeating-linear-gradient(45deg, rgba(217, 184, 119, 0.045) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(217, 184, 119, 0.045) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #2e4a63 0%, #27405a 45%, #1f3348 100%);
+  background-size: 160px 160px, 160px 160px, 160px 160px, 160px 160px, auto, auto, auto;
+}
+/* 右侧一条洒金细线（分隔边栏与主舞台） */
+.sidebar::after {
+  content: "";
+  position: absolute; right: 0; top: 0; bottom: 0;
+  width: 9px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='140'><path d='M4.5,0 C3.5,34 5.8,68 4.2,104 C3.4,124 5.2,133 4.5,140' fill='none' stroke='%23b98a3e' stroke-width='1.7' stroke-linecap='round' opacity='0.5'/></svg>") repeat-y;
+  pointer-events: none;
+}
+/* 书脊凸棱：三道金色横带（如古籍书脊装帧） */
+.spine-ribs { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; }
+.spine-ribs i {
+  position: absolute;
+  left: 12%; right: 12%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(217, 184, 119, 0.5), transparent);
+  box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.3);
+}
+/* 带中一颗小金锭 */
+.spine-ribs i::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: -2.5px;
+  width: 7px; height: 7px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #b98a3e;
+  opacity: 0.55;
+  box-shadow: 0 0 4px rgba(217, 184, 119, 0.4);
+}
+.spine-ribs i:nth-child(1) { top: 30%; }
+.spine-ribs i:nth-child(2) { top: 55%; }
+.spine-ribs i:nth-child(3) { top: 80%; }
+/* 玉扣流苏 */
+.brand-tassel {
+  display: block;
+  width: 34px; height: 54px;
+  margin: 12px auto 0;
+}
+/* 云气纹：一缕极淡的银白游丝，自书脊顶端流下（白蛇游过云间） */
+.sidebar::before {
+  content: "";
+  position: absolute;
+  left: 8px; right: 8px; top: 8%; bottom: 8%;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='340'><path d='M30,0 C10,50 50,90 30,140 C12,186 48,230 30,280 C20,310 40,330 30,340' fill='none' stroke='rgba(220,232,240,0.13)' stroke-width='12' stroke-linecap='round'/></svg>") repeat-y;
+  pointer-events: none;
+}
+
+.brand { text-align: center; }
+.brand-seal {
+  display: inline-flex;
+  width: 34px; height: 34px;
+  align-items: center; justify-content: center;
+  color: #f8f1df; font-size: 16px; letter-spacing: 1px;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 10px 12px 9px 13px / 12px 10px 13px 9px;
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.25), 0 2px 5px rgba(57, 52, 44, 0.2);
+  transform: rotate(-4deg);
+  position: relative;
+}
+.brand-seal::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background-image: var(--tex-noise);
+  opacity: 0.25;
+  pointer-events: none;
+}
+.brand-name {
+  margin: 12px 0 4px;
+  font-size: 28px;
+  letter-spacing: 6px;
+  text-indent: 6px;
+  color: #ece1c4;
+}
+.brand-sub { margin: 0; font-size: 12px; letter-spacing: 2px; color: rgba(217, 184, 119, 0.65); }
+
+/* 《← 昨日 / 明日 →》预览切换 */
+.date-shuttle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 4px;
+}
+.shuttle-btn {
+  border: none; cursor: pointer;
+  background: rgba(217, 184, 119, 0.12);
+  color: #d9b877;
+  font-size: 14px; letter-spacing: 1px;
+  padding: 6px 9px;
+  border-radius: 9px 11px 8px 12px / 11px 9px 12px 8px;
+  transition: transform 0.35s var(--jelly), background 0.3s ease;
+}
+.shuttle-btn:hover { background: rgba(217, 184, 119, 0.24); transform: scale(1.1) rotate(1deg); }
+.shuttle-today {
+  flex: 1;
+  text-align: center;
+  font-size: 14px; letter-spacing: 2px;
+  color: rgba(236, 225, 196, 0.8);
+}
+
+/* 功能菜单：三枚金边签条（今日 / 历史 / 谋明日在底部签条），缀于黛蓝织锦之上 */
+.side-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.feat-item {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid rgba(217, 184, 119, 0.28);
+  cursor: pointer;
+  padding: 12px 10px;
+  color: #e6dcc2;
+  background: rgba(255, 255, 255, 0.055);
+  border-radius: 10px 13px 9px 14px / 13px 10px 14px 9px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transition: transform 0.4s var(--jelly), box-shadow 0.3s ease, background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+.feat-item:hover {
+  transform: scale(1.06) rotate(-0.4deg);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(217, 184, 119, 0.5);
+}
+.feat-item.is-active {
+  color: #fdf3e0;
+  border-color: transparent;
+  background: linear-gradient(135deg, #d4573f, #a93426);
+  box-shadow: inset 0 2px 5px rgba(120, 30, 20, 0.35), 0 3px 10px rgba(178, 60, 44, 0.4);
+}
+/* 选中项左侧一小笔胭脂 */
+.feat-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: -7px; top: 22%; bottom: 22%;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(229, 147, 167, 0.8), rgba(229, 147, 167, 0.2));
+}
+.feat-label { font-size: 16px; letter-spacing: 3px; }
+.feat-tip { font-size: 11px; letter-spacing: 1px; color: rgba(217, 184, 119, 0.6); }
+.feat-item.is-active .feat-tip { color: rgba(253, 243, 224, 0.75); }
+
+/* 周/月入口：常开展示（折叠逻辑已废弃——overflow:hidden 会把悬停放大的
+   圆角裁掉、令红钮显方，2026-08-15 修复） */
+.menu-subbox {
+  display: flex;
+  gap: 8px;
+}
+.feat-chip {
+  flex: 1;
+  border: 1px solid rgba(217, 184, 119, 0.22);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 4px;
+  color: #d9b877;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 9px 11px 8px 12px / 11px 9px 12px 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.35s var(--jelly), box-shadow 0.3s ease, background 0.3s ease;
+}
+.feat-chip:hover {
+  transform: scale(1.08) rotate(0.5deg);
+  background: rgba(255, 255, 255, 0.1);
+}
+.feat-chip.is-active {
+  color: #fdf3e0;
+  border-color: transparent;
+  background: linear-gradient(135deg, #d4573f, #a93426);
+  /* 红底同样保持手绘不规则圆角（略加内高光，如盖下的朱印） */
+  border-radius: 10px 14px 9px 15px / 14px 10px 15px 9px;
+  box-shadow: inset 0 2px 5px rgba(120, 30, 20, 0.35), 0 2px 8px rgba(178, 60, 44, 0.4);
+}
+.chip-name { font-size: 14px; letter-spacing: 1px; }
+.chip-tip { font-size: 10.5px; letter-spacing: 0.5px; color: rgba(217, 184, 119, 0.55); }
+.feat-chip.is-active .chip-tip { color: rgba(253, 243, 224, 0.75); }
+/* 主题题签：醒目一点 */
+.side-tagline {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 13.5px;
+  letter-spacing: 2px;
+  text-indent: 2px;
+  white-space: nowrap;      /* 一行排下，不许「梦」字孤行 */
+  color: rgba(217, 184, 119, 0.85);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* 制定明天的计划：底部朱砂签条（印章式） */
+.stamp-btn {
+  margin-top: auto;
+  width: 100%;
+  border: none; cursor: pointer;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 3px;
+  padding: 14px 8px;
+  color: #f8f1df;
+  background: linear-gradient(135deg, #d4573f, #b23c2c 55%, #96301f);
+  border-radius: 14px 18px 12px 20px / 18px 14px 20px 12px;
+  box-shadow: inset 0 3px 8px rgba(255, 255, 255, 0.18),
+              inset 0 -4px 10px rgba(90, 20, 12, 0.35),
+              0 6px 16px rgba(178, 60, 44, 0.35);
+  transform: rotate(-1.2deg);
+  position: relative;
+  transition: transform 0.45s var(--jelly), box-shadow 0.3s ease;
+}
+.stamp-btn::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background-image: var(--tex-noise);
+  opacity: 0.3;
+  pointer-events: none;
+}
+.stamp-btn:hover {
+  transform: rotate(0.6deg) scale(1.05);
+  box-shadow: inset 0 3px 8px rgba(255, 255, 255, 0.18),
+              inset 0 -4px 10px rgba(90, 20, 12, 0.35),
+              0 10px 24px rgba(178, 60, 44, 0.45);
+}
+.stamp-btn:active { transform: scale(0.97); }
+.stamp-main { font-size: 16px; letter-spacing: 4px; text-indent: 4px; }
+.stamp-sub { font-size: 12px; letter-spacing: 2px; text-indent: 2px; opacity: 0.85; }
+
+/* ───────────────────────── 六、日视图：今日花签 ───────────────────────── */
+/* 今日舞台居中成「画卷」 */
+.view-day .view-head,
+.view-day .task-list,
+.view-day .add-btn,
+.view-day .empty-hint {
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+/* 进度笺移到标题右侧（右上角有油纸伞，避免重叠） */
+.view-day .view-head {
+  justify-content: flex-start;
+  gap: 42px;
+}
+
+/* 水墨环形进度 */
+/* 进度笺：纸笺卡片样式（醒目）+ 移至标题右侧 */
+.progress-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 24px 12px;
+  background-image: var(--tex-noise),
+    linear-gradient(180deg, rgba(255, 252, 243, 0.92), rgba(248, 240, 220, 0.85));
+  background-blend-mode: soft-light, normal;
+  border-radius: 14px 18px 12px 20px / 18px 14px 20px 12px;
+  box-shadow: 0 2px 10px rgba(57, 52, 44, 0.10), inset 0 0 0 1px rgba(110, 103, 90, 0.10);
+}
+.ring-box { position: relative; width: 108px; height: 108px; }
+.ink-ring { width: 100%; height: 100%; }
+.ring-track {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 7;           /* 淡墨点画一圈 */
+  opacity: 0.85;
+}
+.ring-progress {
+  fill: none;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.9s var(--jelly);
+}
+.ring-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.ring-nums b { font-size: 27px; color: var(--cinnabar); font-weight: normal; }
+.ring-nums i { font-style: normal; font-size: 13px; color: var(--ink-faint); margin: 0 1px; }
+.ring-nums span { font-size: 15px; color: var(--ink-soft); }
+.ring-center em {
+  font-style: normal;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--ink-faint);
+  margin-top: 3px;
+}
+.progress-count { margin: 0; font-size: 16px; letter-spacing: 1px; color: var(--ink); }
+.num { font-size: 19px; font-weight: normal; color: var(--cinnabar); margin: 0 2px; }
+
+/* 花签清单 */
+.task-list { list-style: none; margin: 0; padding: 0; }
+.task-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px 16px 16px;
+  margin-bottom: 14px;
+  background-image: var(--tex-noise),
+    linear-gradient(180deg, rgba(255, 252, 243, 0.92), rgba(248, 240, 220, 0.85));
+  background-blend-mode: soft-light, normal;
+  border-radius: 10px 14px 12px 16px / 14px 10px 16px 12px;
+  box-shadow: 0 2px 8px rgba(57, 52, 44, 0.06);
+  transition: transform 0.45s var(--jelly), box-shadow 0.45s ease;
+  animation: item-in 0.55s var(--jelly) backwards;
+}
+/* 逐枚错落浮现 */
+.task-item:nth-child(1) { animation-delay: 0.05s; }
+.task-item:nth-child(2) { animation-delay: 0.12s; }
+.task-item:nth-child(3) { animation-delay: 0.19s; }
+.task-item:nth-child(4) { animation-delay: 0.26s; }
+.task-item:nth-child(5) { animation-delay: 0.33s; }
+.task-item:nth-child(6) { animation-delay: 0.40s; }
+.task-item:nth-child(7) { animation-delay: 0.47s; }
+.task-item:nth-child(8) { animation-delay: 0.54s; }
+@keyframes item-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+/* 果冻悬停（卡片 1.04 较克制；小按钮用足 1.1） */
+.task-item:hover {
+  transform: scale(1.04) rotate(-0.3deg);
+  box-shadow: 0 12px 28px rgba(61, 90, 118, 0.12), 0 3px 8px rgba(57, 52, 44, 0.1);
+  z-index: 3;
+}
+
+/* 毛笔描边画框（拉伸不变形的手绘外框） */
+.brush-frame {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+.bf-main {
+  fill: none;
+  stroke: rgba(57, 52, 44, 0.5);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.bf-ghost {
+  fill: none;
+  stroke: rgba(57, 52, 44, 0.14);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transform: translate(1.4px, 1.4px);   /* 笔锋分叉的淡墨重影 */
+}
+
+/* 手绘勾选框 */
+.check {
+  flex: none;
+  border: none; cursor: pointer;
+  background: none;
+  padding: 2px;
+  transition: transform 0.4s var(--jelly);
+}
+.check:hover { transform: scale(1.15) rotate(5deg); }
+.check-svg { display: block; width: 34px; height: 34px; }
+.check-ring-a {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  transition: stroke 0.4s ease, opacity 0.4s ease;
+}
+.check-ring-b {
+  fill: none;
+  stroke: rgba(110, 103, 90, 0.28);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+/* 完成态：朱砂印泥晕开（非普通对勾） */
+.check-dot {
+  transform-origin: 16.8px 16.2px;
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.5s var(--jelly), opacity 0.35s ease;
+}
+.task-item.is-done .check-dot { transform: scale(1); opacity: 1; }
+.task-item.is-done .check-ring-a { stroke: rgba(178, 60, 44, 0.6); }
+.task-item.is-done .check-ring-b { opacity: 0.5; }
+
+.task-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.task-text {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0.5px;
+  line-height: 1.6;
+  color: var(--ink);
+  transition: color 0.4s ease;
+}
+.task-item.is-done .task-text {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: rgba(201, 92, 116, 0.55);
+  text-decoration-thickness: 2px;
+}
+
+/* 悬停浮现的 改/删 小钮 */
+.task-actions {
+  display: flex; gap: 6px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.task-item:hover .task-actions { opacity: 1; }
+.mini-btn {
+  border: none; cursor: pointer;
+  font-size: 13px;
+  padding: 3px 9px;
+  color: #4a6b4e;
+  background: rgba(95, 135, 99, 0.14);
+  border-radius: 8px 10px 9px 11px / 10px 8px 11px 9px;
+  transition: transform 0.35s var(--jelly), background 0.3s ease;
+}
+.mini-btn:hover { background: rgba(95, 135, 99, 0.26); transform: scale(1.12) rotate(2deg); }
+
+/* 红楼梦花签印章 */
+.flower-seal {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transform: rotate(-3deg);
+  transition: transform 0.4s var(--jelly);
+}
+.task-item:hover .flower-seal { transform: rotate(0deg) scale(1.08); }
+.seal-svg { display: block; width: 40px; height: 40px; }
+.seal-verse {
+  writing-mode: vertical-rl;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--ink-soft);
+}
+
+/* 添花签（空槽样式） */
+.add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 22px;
+  border: 2px dashed rgba(95, 135, 99, 0.45);
+  border-radius: 12px 15px 11px 16px / 15px 12px 16px 11px;
+  background: rgba(95, 135, 99, 0.1);
+  color: #4a6b4e;
+  font-size: 16px;
+  letter-spacing: 3px;
+  padding: 13px;
+  cursor: pointer;
+  transition: transform 0.4s var(--jelly), background 0.3s ease;
+}
+.add-btn:hover { transform: scale(1.02) rotate(-0.2deg); background: rgba(95, 135, 99, 0.18); }
+.add-plus { font-size: 18px; }
+
+.empty-hint {
+  margin-top: 48px;
+  text-align: center;
+  font-size: 20px;
+  letter-spacing: 3px;
+  color: var(--ink-faint);
+}
+
+/* ── 今日小结：宣纸笺 ── */
+.day-summary {
+  margin-top: 36px;
+  padding: 20px 22px 22px;
+  background-image: var(--tex-noise),
+    linear-gradient(180deg, rgba(255, 252, 243, 0.93), rgba(248, 240, 220, 0.88));
+  background-blend-mode: soft-light, normal;
+  border-radius: 12px 15px 11px 16px / 15px 12px 16px 11px;
+  box-shadow: 0 2px 12px rgba(57, 52, 44, 0.06);
+  border: 1px solid rgba(185, 138, 62, 0.2);
+}
+.day-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.day-summary-seal {
+  flex: none;
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; letter-spacing: 1px;
+  color: #f8f1df;
+  background: linear-gradient(135deg, #7ba07f, #4a6b4e);
+  border-radius: 5px 7px 4px 8px / 7px 5px 8px 4px;
+  box-shadow: 0 1px 3px rgba(74, 107, 78, 0.3);
+}
+.day-summary-title {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: var(--ink-soft);
+  font-family: var(--font-title);
+  font-weight: normal;
+}
+.day-summary-save {
+  flex: none;
+  padding: 5px 14px;
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+.day-summary-text {
+  display: block;
+  width: 100%;
+  min-height: 80px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  line-height: 1.8;
+  color: var(--ink);
+  resize: vertical;
+  padding: 8px 0;
+  border-bottom: 1px dashed rgba(185, 138, 62, 0.3);
+}
+.day-summary-text::placeholder {
+  color: rgba(110, 103, 90, 0.45);
+  letter-spacing: 1px;
+}
+.day-summary-text:focus {
+  border-bottom-color: rgba(201, 92, 116, 0.4);
+}
+.day-summary-text.is-readonly {
+  color: var(--ink-soft);
+  cursor: default;
+  border-bottom-color: transparent;
+  resize: none;
+}
+
+/* ───────────────────────── 七、周视图：七日屏风 ───────────────────────── */
+/* 离场时保持 flex：is-active 被摘后若回落 display:block，屏风会从撑满高度
+   瞬间塌缩回 min-height，翻页淡出的 0.4s 里底部肉眼可见地跳一下 */
+.view-week.is-active,
+.view-week.is-leaving {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;   /* 裁掉卷起态的竹简，不产生滚动条 */
+}
+/* 周视图页头加大加显 */
+.view-week .view-title { font-size: 32px; }
+.view-week .today-caption {
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: var(--ink-soft);
+}
+
+.screen-fold {
+  position: relative;
+  flex: 1;
+  min-height: 430px;
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  padding: 44px 24px 36px;
+  background-image:
+    /* 顶梁、底梁投在纸面上的梁影 */
+    linear-gradient(180deg, rgba(57, 52, 44, 0.14), transparent 46px),
+    linear-gradient(0deg, rgba(57, 52, 44, 0.10), transparent 40px),
+    /* 折间木立骨：深木条 + 亮棱 */
+    repeating-linear-gradient(90deg,
+      transparent 0,
+      transparent calc(100% - 5px),
+      rgba(96, 64, 34, 0.55) calc(100% - 5px),
+      rgba(96, 64, 34, 0.55) calc(100% - 2px),
+      rgba(226, 196, 142, 0.4) calc(100% - 2px),
+      rgba(226, 196, 142, 0.4) calc(100% - 1px),
+      rgba(70, 46, 24, 0.6) calc(100% - 1px),
+      rgba(70, 46, 24, 0.6) 100%),
+    /* 折面明暗（每折独立受光，明暗相间如真实屏风） */
+    linear-gradient(90deg,
+      rgba(57, 52, 44, 0.13),
+      rgba(255, 255, 255, 0.20) 12%,
+      rgba(255, 255, 255, 0) 32%,
+      rgba(255, 255, 255, 0.10) 50%,
+      rgba(57, 52, 44, 0.05) 72%,
+      rgba(57, 52, 44, 0.16) 100%),
+    linear-gradient(180deg, #f8f2e4, #f0e7d1);
+  background-size:
+    100% 100%,
+    100% 100%,
+    calc(100% / 7) 100%,
+    calc(100% / 7) 100%,
+    100% 100%;
+  background-origin: content-box;
+  background-clip: content-box;
+  /* 整屏微仰 + 每折独立 3D 折角 + 落地影
+     （不用 preserve-3d：避免折与折在 3D 空间互相遮挡文字） */
+  transform: perspective(1400px) rotateX(2deg);
+  transform-origin: 50% 100%;
+  perspective: 800px;
+  box-shadow:
+    0 40px 70px -20px rgba(61, 58, 51, 0.45),
+    0 16px 32px rgba(61, 58, 51, 0.24),
+    0 3px 8px rgba(61, 58, 51, 0.12);
+}
+/* 木框：上下两条深色横档（带木纹） */
+.screen-fold::before,
+.screen-fold::after {
+  content: "";
+  position: absolute;
+  left: 24px; right: 24px;
+  height: 16px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.10) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #9a7648, #6a4a28 40%, #7d5a33 70%, #54391e);
+  box-shadow: 0 2px 5px rgba(57, 52, 44, 0.3), inset 0 1px 2px rgba(255, 230, 190, 0.35);
+}
+.screen-fold::before { top: 12px; }
+.screen-fold::after { bottom: 8px; }
+/* 折页接缝处的暗纹（细菱纹，用遮罩只显于缝旁） */
+.fold-deco {
+  position: absolute;
+  top: 44px; right: 24px; bottom: 36px; left: 24px;
+  background-image: repeating-linear-gradient(45deg, transparent 0 5px, rgba(57, 52, 44, 0.055) 5px 6px);
+  -webkit-mask-image: repeating-linear-gradient(90deg,
+    transparent 0, transparent calc(100% / 7 - 10px),
+    black calc(100% / 7 - 10px), black calc(100% / 7 + 10px));
+  mask-image: repeating-linear-gradient(90deg,
+    transparent 0, transparent calc(100% / 7 - 10px),
+    black calc(100% / 7 - 10px), black calc(100% / 7 + 10px));
+  pointer-events: none;
+}
+
+/* 一折 = 一天 */
+.fold-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 4px 26px;
+  cursor: pointer;
+  border-radius: 12px;
+  /* 每折自带纸面与折边厚度影：旋转后边缘像纸的截面，不透底 */
+  background: linear-gradient(180deg, #f8f2e4, #f0e7d1);
+  box-shadow:
+    inset 2px 0 7px -3px rgba(57, 52, 44, 0.16),
+    inset -2px 0 7px -3px rgba(57, 52, 44, 0.16);
+  /* 每折独立折角（由 JS 写入 --fold-ang），七折扇面展开 */
+  transform: rotateY(var(--fold-ang, 0deg));
+  transition: transform 0.45s var(--jelly), background 0.3s ease;
+}
+/* 每折一幅淡墨远山（相邻折镜像错落，如屏风画） */
+.fold-panel::before {
+  content: "";
+  position: absolute;
+  left: 2px; right: 2px; bottom: 0;
+  height: 44%;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'><path d='M0,66 Q40,38 82,62 Q120,44 162,64 Q184,54 200,62 L200,100 L0,100 Z' fill='rgba(61,90,118,0.18)'/><path d='M0,80 Q50,58 100,78 Q140,66 180,82 Q190,78 200,82 L200,100 L0,100 Z' fill='rgba(57,52,44,0.14)'/></svg>") no-repeat bottom / 100% 100%;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.85;
+}
+.fold-panel:nth-child(even)::before { transform: scaleX(-1); }
+.fold-panel:hover {
+  /* 向观者浮起，保持自身折角 */
+  transform: translateZ(22px) rotateY(var(--fold-ang, 0deg)) scale(1.04);
+  background-color: rgba(255, 252, 243, 0.55);
+  z-index: 2;
+}
+.fold-week { font-size: 15px; letter-spacing: 1px; color: var(--ink-faint); }
+.fold-date { font-size: 23px; letter-spacing: 1px; color: var(--ink); }
+.fold-count { font-size: 15px; letter-spacing: 1px; color: var(--ink-soft); }
+.fold-panel.is-today {
+  background-color: rgba(201, 92, 116, 0.06);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(201, 92, 116, 0.4),
+    inset 2px 0 7px -3px rgba(57, 52, 44, 0.16),
+    inset -2px 0 7px -3px rgba(57, 52, 44, 0.16);
+}
+.fold-today-seal {
+  position: absolute; top: 8px; right: 10px;
+  width: 19px; height: 19px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+  color: #f8f1df;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 6px 7px 5px 8px / 7px 6px 8px 5px;
+  transform: rotate(-4deg);
+  box-shadow: 0 2px 4px rgba(57, 52, 44, 0.2);
+}
+
+/* 墨点：黛蓝=全完成 / 胭脂=部分 / 淡灰=无 */
+.ink-dot {
+  display: inline-block;
+  width: 15px; height: 15px;
+  border-radius: 46% 54% 52% 48% / 55% 45% 58% 42%;   /* 不规则墨点，非正圆 */
+}
+.ink-dot.full { background: radial-gradient(circle at 34% 32%, var(--dai-2), var(--dai) 72%); }
+.ink-dot.part { background: radial-gradient(circle at 34% 32%, var(--rouge-2), var(--rouge) 72%); }
+.ink-dot.none { background: radial-gradient(circle at 34% 32%, #d6cdb8, var(--ink-faint) 75%); opacity: 0.5; }
+
+/* 旧账本：无背景板、无轴杠——一册竹片直接浮在屏风前 */
+.week-detail {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  max-height: 62vh;
+  min-height: 300px;   /* 固定最小高度：卷起态位移计算稳定（空面板不会上浮） */
+  overflow: hidden;
+  z-index: 5;
+  padding: 20px 14px 16px;
+  /* 卷起态：整体下沉，完全藏起 */
+  transform: translateY(calc(100% + 10px));
+  transition: transform 0.7s cubic-bezier(0.22, 0.85, 0.3, 1);
+}
+.week-detail.is-open { transform: translateY(0); }
+/* ── 竹简册：竖立竹片，第一片日期，每片一个计划，自右向左读 ── */
+.slips {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 6px 8px 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-height: 100%;
+}
+.bamboo-slip {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 264px;                 /* 与捆子严格等高 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 8px 18px;
+  background:
+    repeating-linear-gradient(0deg, rgba(90, 68, 38, 0.10) 0 2px, transparent 2px 34px),
+    linear-gradient(90deg, #eadfb8, #d8c795 55%, #c9b582);
+  border-radius: 3px 3px 4px 4px;
+  box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.35);
+  /* 拉出动画由 app.js 用 Web Animations 编排（停顿→整组左滑） */
+}
+/* ── 竹简捆：收起时缩在脚边；展开时向左滚动、边滚边把竹片铺下 ── */
+/* 左端面：露出的卷切面 */
+.slip-bundle::before {
+  content: "";
+  position: absolute;
+  left: -15px; top: 50%;
+  width: 16px; height: 210px;
+  transform: translateY(-50%);
+  border-radius: 50% / 5%;
+  background: #dccb96;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.3);
+}
+/* 两道捆绳 */
+.slip-bundle::after {
+  content: "";
+  position: absolute;
+  left: -7px; right: -7px;
+  top: 30%;
+  height: 4px;
+  background: rgba(140, 90, 40, 0.55);
+  box-shadow: 0 98px 0 rgba(140, 90, 40, 0.55);
+}
+/* 编绳两道 */
+.bamboo-slip::before,
+.bamboo-slip::after {
+  content: "";
+  position: absolute;
+  left: -5px; right: -5px;
+  height: 3px;
+  background: rgba(140, 90, 40, 0.45);
+}
+.bamboo-slip::before { top: 24%; }
+.bamboo-slip::after { top: 76%; }
+.slip-text {
+  writing-mode: vertical-rl;
+  text-orientation: upright;   /* 数字也竖立叠排，如 1 在 4 之上 */
+  font-size: 16px;
+  letter-spacing: 3px;
+  line-height: 1.5;
+  color: rgba(57, 52, 44, 0.85);
+}
+/* 日期片：更宽、字大、胭脂字 */
+.bamboo-slip.is-date {
+  width: 56px;
+  background:
+    repeating-linear-gradient(0deg, rgba(90, 68, 38, 0.08) 0 2px, transparent 2px 34px),
+    linear-gradient(90deg, #f0e6c8, #e0d0a5 55%, #d3c08c);
+}
+.bamboo-slip.is-date .slip-text {
+  font-size: 18px;
+  color: #a93426;
+}
+/* 完成片：字淡 + 竖线划去 + 片底朱点 */
+.bamboo-slip.is-done .slip-text {
+  color: rgba(110, 103, 90, 0.75);
+  text-decoration: line-through;
+  text-decoration-color: rgba(201, 92, 116, 0.55);
+}
+.slip-seal {
+  position: absolute;
+  top: 8px; left: 50%;
+  transform: translateX(-50%) rotate(-4deg);
+  width: 16px; height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #f8f1df;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 5px 6px 4px 7px / 6px 5px 7px 4px;
+}
+.slip-mark {
+  position: absolute;
+  bottom: 10px; left: 50%;
+  transform: translateX(-50%);
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e593a7, #c95c74);
+}
+.slip-empty {
+  color: rgba(110, 103, 90, 0.6);
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+/* 竹简小结片：淡纸底 + 小结标签（与月历卷轴统一） */
+.bamboo-slip.is-summary {
+  background: rgba(242, 228, 197, 0.35);
+  border-color: rgba(149, 125, 91, 0.25);
+  position: relative;
+}
+.bamboo-slip.is-summary::before {
+  content: '小结';
+  position: absolute;
+  top: 6px; left: 6px;
+  font-size: 10px;
+  color: #a93426;
+  background: rgba(250, 246, 237, 0.85);
+  padding: 0 5px;
+  border-radius: 3px;
+  letter-spacing: 2px;
+  z-index: 1;
+}
+.bamboo-slip.is-summary .slip-text {
+  font-size: 14px;
+  line-height: 1.8;
+  text-align: center;
+  color: #5c4a3a;
+  padding-top: 10px;
+}
+/* 竹简上的文字层（浮于竹片之上） */
+.week-detail .detail-content {
+  position: relative;
+  z-index: 1;
+}
+.week-detail-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: var(--ink);
+}
+.week-detail .detail-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 16px;
+  color: var(--ink);
+  border-bottom: 1px dashed rgba(57, 52, 44, 0.12);
+}
+.week-detail .detail-task:last-child { border-bottom: none; }
+.week-detail .detail-task.is-done {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: rgba(201, 92, 116, 0.5);
+}
+.week-detail .detail-mark { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.week-detail .detail-mark.done { background: radial-gradient(circle at 35% 35%, var(--dai-2), var(--dai)); }
+.week-detail .detail-mark.todo { background: radial-gradient(circle at 35% 35%, var(--rouge-2), var(--rouge)); }
+.week-detail .detail-empty { font-size: 15px; letter-spacing: 2px; color: var(--ink-faint); }
+
+/* ───────────────────────── 八、月视图：国风日历（苏州漏窗） ───────────────────────── */
+/* 离场时保持 flex（同周视图：避免 display 回落 block 令漏窗高度塌缩、淡出时跳变） */
+.view-month.is-active,
+.view-month.is-leaving {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;   /* 裁掉卷起态的竹简，不产生滚动条 */
+}
+/* 月历页头：标题与调历按钮居中排布（右上让位给诗签飘带，不被遮挡） */
+.view-month .view-head {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.lattice-window {
+  position: relative;
+  flex: 1;
+  min-height: 500px;
+  margin-top: 20px;
+}
+.lattice-svg {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+}
+/* 海棠形外框：双勾线 */
+.lattice-outer { stroke: rgba(57, 52, 44, 0.85); stroke-width: 3.2; }
+.lattice-inner { stroke: rgba(57, 52, 44, 0.55); stroke-width: 1.8; }
+/* 框带内的冰裂纹（在 HTML 中画了十笔） */
+.lattice-cracks { opacity: 0.9; }
+
+/* ── 漏窗四周的细节 ── */
+.win-flourish {
+  position: absolute;
+  width: 72px; height: 72px;
+  pointer-events: none;
+}
+.wf-tl { top: 1%; left: 1%; }
+.wf-tr { top: 1%; right: 1%; transform: rotate(90deg); }
+.wf-br { bottom: 1%; right: 1%; transform: rotate(180deg); }
+.wf-bl { bottom: 1%; left: 1%; transform: rotate(270deg); }
+/* 栖蝶：翅膀缓缓扇动 */
+.win-butterfly {
+  position: absolute;
+  top: 6%; right: 8%;
+  width: 64px;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  animation: wing-flap 4s ease-in-out infinite;
+}
+@keyframes wing-flap {
+  0%, 100% { transform: scaleX(1); }
+  50%      { transform: scaleX(0.7); }
+}
+.win-birds {
+  position: absolute;
+  top: 2%; left: 24%;
+  width: 150px;
+  pointer-events: none;
+}
+.win-vine {
+  position: absolute;
+  left: 1%; top: 20%;
+  width: 48px;
+  pointer-events: none;
+}
+.win-seal {
+  position: absolute;
+  right: 6%; bottom: 1%;
+  width: 96px;
+  pointer-events: none;
+}
+/* 垂花枝：红梅自窗顶探入 */
+.win-branch {
+  position: absolute;
+  top: -1.5%; left: 3%;
+  width: 132px;
+  pointer-events: none;
+}
+/* 蜻蜓：悬停微浮 */
+.win-dragonfly {
+  position: absolute;
+  left: 3.5%; top: 47%;
+  width: 64px;
+  pointer-events: none;
+  animation: dragonfly-bob 6s ease-in-out infinite;
+}
+@keyframes dragonfly-bob {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(6px, -8px); }
+}
+/* 风铃：窗顶轻摆 */
+.win-bell {
+  position: absolute;
+  top: 0; left: 50%;
+  margin-left: -24px;
+  width: 48px;
+  pointer-events: none;
+  transform-origin: 50% 0;
+  animation: bell-sway 5s ease-in-out infinite;
+}
+@keyframes bell-sway {
+  0%, 100% { transform: rotate(6deg); }
+  50%      { transform: rotate(-6deg); }
+}
+
+/* 日历网格嵌在漏窗开孔内 */
+.month-calendar {
+  position: absolute;
+  inset: 15% 19% 14% 19%;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: auto repeat(6, minmax(0, 1fr));
+  gap: 6px 4px;
+  padding: 8px;
+  border-radius: 16px;
+  /* 窗中框：双细线内框，层次由线条给 */
+  border: 1px solid rgba(57, 52, 44, 0.16);
+  outline: 1px solid rgba(57, 52, 44, 0.08);
+  outline-offset: 3px;
+  background: rgba(255, 252, 243, 0.3);
+}
+/* 开孔中央的「月」字水印：极淡，如宣纸暗花 */
+.month-calendar::before {
+  content: "月";
+  position: absolute;
+  left: 50%; top: 52%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-title);
+  font-size: 280px;
+  color: rgba(57, 52, 44, 0.045);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.cal-cell {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  border-radius: 10px;
+  min-height: 0;
+}
+/* 当月日期：白色描边圆环（透心，不是白底） */
+.cell-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(110, 103, 90, 0.18), 0 1px 3px rgba(57, 52, 44, 0.15);
+  font-size: 17px;
+  color: var(--ink);
+}
+.cal-head {
+  font-size: 14px;
+  letter-spacing: 1px;
+  color: var(--ink-soft);
+  padding-top: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(57, 52, 44, 0.22);
+}
+.cal-head.is-weekend { color: var(--rouge); opacity: 0.9; }
+/* 日子格：实底纸笺，模块感强；周末深竹青实底 */
+.day-cell {
+  cursor: pointer;
+  background: #faf5e8;
+  box-shadow: 0 2px 5px rgba(57, 52, 44, 0.14), inset 0 0 0 1px rgba(110, 103, 90, 0.12);
+  transition: background 0.25s ease, transform 0.35s var(--jelly), box-shadow 0.3s ease;
+}
+/* 周末：深竹青，不透明 */
+.day-cell:nth-child(7n+1),
+.day-cell:nth-child(7n+7) {
+  background: #b9cda0;
+  box-shadow: 0 2px 5px rgba(57, 52, 44, 0.18), inset 0 0 0 1px rgba(63, 92, 60, 0.25);
+}
+/* 周末双圈：白描边圈外再套一圈白描边 */
+.day-cell:nth-child(7n+1) .cell-num,
+.day-cell:nth-child(7n+7) .cell-num {
+  color: #2c4a30;
+  box-shadow:
+    0 0 0 1px rgba(44, 74, 48, 0.2),
+    0 0 0 4px rgba(255, 255, 255, 0.8),
+    0 0 0 5px rgba(44, 74, 48, 0.18),
+    0 1px 3px rgba(57, 52, 44, 0.2);
+}
+.day-cell:hover {
+  background: #fffdf4;
+  transform: scale(1.06);
+  box-shadow: 0 4px 12px rgba(57, 52, 44, 0.18);
+  z-index: 2;
+}
+.day-cell:nth-child(7n+1):hover,
+.day-cell:nth-child(7n+7):hover {
+  background: #c6d8ac;
+}
+/* 节气日：胭脂晕加深（不换底） */
+.day-cell.is-term {
+  background-color: rgba(217, 112, 140, 0.3);
+}
+/* 非本月：极淡，无圈无纸笺（仍可点击查看当日记录） */
+.day-cell.is-ghost {
+  background: transparent;
+  box-shadow: none;
+}
+.day-cell.is-ghost .cell-num {
+  display: inline;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-faint);
+  opacity: 0.32;
+  font-size: 16px;
+}
+.day-cell.is-ghost:hover {
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+.day-cell.is-selected {
+  box-shadow: inset 0 0 0 2px rgba(61, 90, 118, 0.6), 0 3px 8px rgba(57, 52, 44, 0.14);
+  background-color: rgba(255, 252, 243, 0.92);
+}
+.day-cell.is-today {
+  box-shadow: inset 0 0 0 2px rgba(201, 92, 116, 0.5), 0 2px 6px rgba(201, 92, 116, 0.14);
+}
+/* 节气红章：全名两字 */
+.cal-term-seal {
+  position: absolute;
+  top: 3px; left: 4px;
+  height: 15px;
+  padding: 0 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  letter-spacing: 0.5px;
+  color: #f8f1df;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 4px 5px 3px 6px / 5px 4px 6px 3px;
+  transform: rotate(-4deg);
+  box-shadow: 0 1px 3px rgba(120, 30, 20, 0.3);
+}
+.day-cell .ink-dot {
+  position: absolute;
+  bottom: 7px; left: 50%;
+  transform: translateX(-50%);
+  width: 10px; height: 10px;
+}
+.cal-today-seal {
+  position: absolute; top: 3px; right: 5px;
+  width: 15px; height: 15px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  color: #f8f1df;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 5px 6px 4px 7px / 6px 5px 7px 4px;
+  transform: rotate(-5deg);
+}
+
+/* ───────────────────────── 九、诗签飘带 ───────────────────────── */
+.poem-wrap {
+  position: fixed;
+  top: 0;
+  right: 30px;
+  z-index: 30;
+  width: 124px;
+  transform-origin: 50% 0;
+  perspective: 520px;              /* 前后扑动的透视基准 */
+  pointer-events: none;            /* 击穿：透明飘带不挡底下按钮点击 */
+  animation: ribbon-sway 11.5s ease-in-out infinite;
+  transition: opacity 0.5s ease;
+}
+/* 周视图（七日屏风）上：诗签加重透明——屏风诗画多，飘旗不能总遮着 */
+body.in-week .poem-wrap {
+  opacity: 0.42;
+}
+.poem-ribbon {
+  position: relative;
+  padding: 18px 12px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* 半透明绢面：顶边金线 + 燕尾尖朱点 + 洒金 + 斜织纹 + 缎光带 + 胭脂调暖白 */
+  background:
+    linear-gradient(180deg, rgba(185, 138, 62, 0.5) 0 1.5px, transparent 1.5px),
+    radial-gradient(2.5px 2.5px at 50% calc(100% - 2px), rgba(193, 63, 47, 0.75), transparent 3px),
+    radial-gradient(1.5px 1.5px at 22% 26%, rgba(185, 138, 62, 0.28), transparent 2.2px),
+    radial-gradient(1px 1px at 64% 48%, rgba(185, 138, 62, 0.20), transparent 2px),
+    radial-gradient(1.2px 1.2px at 38% 72%, rgba(185, 138, 62, 0.24), transparent 2.2px),
+    radial-gradient(1px 1px at 80% 20%, rgba(185, 138, 62, 0.18), transparent 2px),
+    radial-gradient(1.4px 1.4px at 52% 88%, rgba(185, 138, 62, 0.22), transparent 2.2px),
+    repeating-linear-gradient(45deg, rgba(193, 63, 47, 0.04) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgba(193, 63, 47, 0.04) 0 1px, transparent 1px 9px),
+    linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.38) 50%, transparent 60%),
+    linear-gradient(180deg, rgba(248, 230, 216, 0.94), rgba(235, 207, 186, 0.90));
+  backdrop-filter: blur(1.5px);
+  /* 弧边丝带：上缘平直贴窗顶（永不变形）；无风时两侧笔直垂落，风来时波浪起伏 */
+  clip-path: polygon(
+    0 0, 100% 0,
+    97% 6%, 97% 16%, 97% 28%, 97% 40%, 97% 52%, 97% 64%, 97% 76%, 97% 88%, 97% 94%,
+    50% 100%,
+    3% 94%, 3% 88%, 3% 76%, 3% 64%, 3% 52%, 3% 40%, 3% 28%, 3% 16%, 3% 6%);
+  box-shadow: 0 8px 20px rgba(57, 52, 44, 0.22);
+  /* 所有扑动以上缘为轴（transform-origin 顶部）——顶部始终贴住窗口上缘不动；
+     布边与 3D 扑动同走 12s 阵风周期：无风近直 → 风起浪涌 → 渐缓 → 复归平静 */
+  transform-origin: 50% 0;
+  /* 各层时长微差（11.5s/12s/12.5s/13s）互相缓慢错拍，如真风无重复感 */
+  animation: ribbon-flutter-3d 12.5s ease-in-out infinite, ribbon-edge-wave 12s ease-in-out infinite;
+}
+/* 暗花水印：绢面一个极淡的大「浮」字，落在洒金与诗句之间（backdrop-filter 建立
+   层叠上下文，z-index:-1 恰好垫在背景之上、文字之下） */
+.poem-ribbon::after {
+  content: "浮";
+  position: absolute;
+  left: 50%; top: 46%;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  font-family: var(--font-title);
+  font-size: 86px;
+  color: rgba(57, 52, 44, 0.05);
+  pointer-events: none;
+  z-index: -1;
+}
+/* 通灵宝玉：自诗签移入侧边栏底部，坠于书脊尾，随栏轻摆（击穿不挡按钮；放大版） */
+.side-jade {
+  width: 26px;
+  margin: -8px auto 0;
+  transform-origin: 50% -26px;
+  pointer-events: none;
+  animation: jade-swing 7s ease-in-out infinite;
+}
+.side-jade::before {
+  content: "";
+  display: block;
+  width: 2px; height: 24px;
+  margin: 0 auto;
+  background: linear-gradient(180deg, rgba(217, 184, 119, 0.65), #b98a3e);
+}
+.side-jade i {
+  position: relative;
+  display: block;
+  width: 26px; height: 33px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #8fc0a0, #5f9072);
+  border: 2px solid #b98a3e;
+  box-shadow: inset 0 3px 4px rgba(255, 255, 255, 0.4), 0 3px 6px rgba(0, 0, 0, 0.35);
+}
+/* 玉上一点朱砂沁色 */
+.side-jade i::after {
+  content: "";
+  position: absolute;
+  left: 5px; top: 6px;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: rgba(193, 63, 47, 0.65);
+}
+/* 阵风摆动：无风竖直静止、风来大幅横移+侧倾（不用 rotate——转轴在顶边会掀角；
+   skew/translate 的顶边位移恒为 0，上缘始终贴着窗口顶部；摆幅加大，不长时间遮同一处） */
+@keyframes ribbon-sway {
+  0%, 20%, 100% { transform: translateX(0) skewX(0deg); }
+  30%           { transform: translateX(-14px) skewX(5deg); }
+  50%           { transform: translateX(12px) skewX(-6deg); }
+  64%           { transform: translateX(-10px) skewX(4deg); }
+  80%           { transform: translateX(0) skewX(0deg); }
+}
+/* 丝带 3D 扑动：无风近静、风来前后翻转+侧弯（12s 阵风周期，与布边波浪同步）
+   ——风是四面八方吹的，不局限于左右 */
+@keyframes ribbon-flutter-3d {
+  0%, 22%, 100% { transform: rotateY(0deg) rotateX(0deg) skewX(0deg); }
+  36%           { transform: rotateY(-24deg) rotateX(-8deg) skewX(5deg); }
+  52%           { transform: rotateY(26deg) rotateX(4deg) skewX(-6deg); }
+  64%           { transform: rotateY(-20deg) rotateX(-9deg) skewX(4deg); }
+  80%           { transform: rotateY(10deg) rotateX(-3deg) skewX(2deg); }
+  92%           { transform: rotateY(0deg) rotateX(0deg) skewX(0deg); }
+}
+/* 布边起伏：无风=笔直垂落，风来=一条柔 S 弯（只一弯，不皱）——12s 阵风周期；
+   上缘恒为「0 0, 100% 0」平直不动，只有两侧与燕尾在变 */
+@keyframes ribbon-edge-wave {
+  0%, 100% {
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 97% 16%, 97% 28%, 97% 40%, 97% 52%, 97% 64%, 97% 76%, 97% 88%, 97% 94%, 50% 100%, 3% 94%, 3% 88%, 3% 76%, 3% 64%, 3% 52%, 3% 40%, 3% 28%, 3% 16%, 3% 6%);
+  }
+  22% {
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 97% 16%, 97% 28%, 97% 40%, 97% 52%, 97% 64%, 97% 76%, 97% 88%, 97% 94%, 50% 100%, 3% 94%, 3% 88%, 3% 76%, 3% 64%, 3% 52%, 3% 40%, 3% 28%, 3% 16%, 3% 6%);
+    animation-timing-function: ease-in;
+  }
+  28% {
+    /* 风将起：先是一道轻 S，再由 S 过渡到鼓动——阵风渐入不突兀 */
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 98.8% 18%, 99.4% 32%, 99% 46%, 96.4% 58%, 95.4% 72%, 96% 84%, 96.8% 92%, 97% 94%, 50% 100%, 3% 94%, 3.2% 92%, 4% 84%, 4.6% 72%, 3.6% 58%, 1% 46%, 0.6% 32%, 1.2% 18%, 3% 6%);
+    animation-timing-function: ease-in-out;
+  }
+  36% {
+    /* 风起：上鼓（两侧同外扩=变宽，鼓向观者）下收（两侧同内收=变窄，隐向远方） */
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 99.2% 18%, 100% 32%, 99.4% 46%, 95.6% 58%, 93.5% 72%, 95% 86%, 97% 92%, 97% 94%, 50% 100%, 3% 94%, 3% 92%, 5% 86%, 6.5% 72%, 4.4% 58%, 0.6% 46%, 0% 32%, 0.8% 18%, 3% 6%);
+    animation-timing-function: ease-in-out;
+  }
+  52% {
+    /* 风大：上收下鼓（宽窄倒转，前后起伏如浪） */
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 94.4% 18%, 93.5% 32%, 94.8% 46%, 100% 58%, 100% 72%, 99% 86%, 97.5% 92%, 97% 94%, 50% 100%, 3% 94%, 2.5% 92%, 1% 86%, 0% 72%, 0% 58%, 5.2% 46%, 6.5% 32%, 5.6% 18%, 3% 6%);
+    animation-timing-function: ease-in-out;
+  }
+  64% {
+    /* 狂风：鼓收幅度最大 */
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 100% 16%, 100% 30%, 99.2% 46%, 94.4% 60%, 92% 74%, 94% 86%, 97% 92%, 97% 94%, 50% 100%, 3% 94%, 3% 92%, 6% 86%, 8% 74%, 5.6% 60%, 0.8% 46%, 0% 30%, 0% 16%, 3% 6%);
+    animation-timing-function: ease-out;
+  }
+  80% {
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 99.2% 18%, 100% 32%, 99.4% 46%, 95.6% 58%, 93.5% 72%, 95% 86%, 97% 92%, 97% 94%, 50% 100%, 3% 94%, 3% 92%, 5% 86%, 6.5% 72%, 4.4% 58%, 0.6% 46%, 0% 32%, 0.8% 18%, 3% 6%);
+    animation-timing-function: ease-out;
+  }
+  92% {
+    clip-path: polygon(0 0, 100% 0, 97% 6%, 97% 16%, 97% 28%, 97% 40%, 97% 52%, 97% 64%, 97% 76%, 97% 88%, 97% 94%, 50% 100%, 3% 94%, 3% 88%, 3% 76%, 3% 64%, 3% 52%, 3% 40%, 3% 28%, 3% 16%, 3% 6%);
+  }
+}
+/* 通灵宝玉：滞后摆动（与所在载体相位稍错，互相拉扯） */
+@keyframes jade-swing {
+  0%, 100% { transform: rotate(9deg) translateX(3px); }
+  50%      { transform: rotate(-9deg) translateX(-3px); }
+}
+.poem-seal {
+  display: inline-flex;
+  width: 26px; height: 26px;
+  align-items: center; justify-content: center;
+  font-size: 13px;
+  color: #f8f1df;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 7px 8px 6px 9px / 8px 7px 9px 6px;
+  transform: rotate(-5deg);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 2px 4px rgba(57, 52, 44, 0.22);
+}
+.poem-text {
+  writing-mode: vertical-rl;
+  margin: 12px 0 0;
+  font-size: 16px;
+  letter-spacing: 3px;
+  line-height: 1.9;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(57, 52, 44, 0.08);
+  /* 诗句自身错相微摆：随阵风节奏起伏，与整条飘带叠加成绢面扑动感 */
+  animation: ribbon-text-sway 13s ease-in-out infinite;
+}
+@keyframes ribbon-text-sway {
+  0%, 20%, 80%, 100% { transform: rotate(0deg); }
+  36%, 64%           { transform: rotate(-3.5deg); }
+  52%                { transform: rotate(3.2deg); }
+}
+.poem-text + .poem-text { margin-top: 8px; }
+.poem-src {
+  margin-top: 14px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+/* ───────────────────────── 十、竹简抽屉（谋明日） ───────────────────────── */
+.drawer-mask {
+  position: fixed; inset: 0;
+  background: rgba(57, 52, 44, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+  z-index: 60;
+}
+.drawer-mask.is-open { opacity: 1; pointer-events: auto; }
+
+.scroll-drawer {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: 384px;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 16px 16px;
+  /* 竹片：一根根竖排的竹简 */
+  background: repeating-linear-gradient(90deg, #ddc793 0 24px, #cbb276 24px 28px);
+  box-shadow: -12px 0 44px rgba(57, 52, 44, 0.3);
+  transform: translateX(104%);
+  transition: transform 0.65s var(--jelly);
+}
+.scroll-drawer.is-open { transform: translateX(0); }
+/* 竹节：每隔一段一条暗色横节 */
+.scroll-drawer::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(90, 68, 38, 0.3) 0 2px, transparent 2px 152px);
+  pointer-events: none;
+}
+.drawer-roller {
+  height: 24px;
+  flex: none;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #a5834f, #7c5e33 45%, #96713f 62%, #664a26);
+  box-shadow: 0 3px 7px rgba(57, 52, 44, 0.35);
+}
+.drawer-head { text-align: center; }
+.drawer-title {
+  margin: 4px 0;
+  font-size: 28px;
+  letter-spacing: 4px;
+  color: #4a3820;
+}
+.drawer-caption {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: rgba(74, 56, 32, 0.65);
+}
+.drawer-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+/* 明日花签：一枚一枚的卡片 */
+.tomorrow-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tomorrow-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  background-image: var(--tex-noise),
+    linear-gradient(180deg, rgba(255, 252, 243, 0.85), rgba(248, 240, 220, 0.75));
+  background-blend-mode: soft-light, normal;
+  border-radius: 8px 11px 7px 12px / 11px 8px 12px 7px;
+  box-shadow: 0 1px 4px rgba(57, 52, 44, 0.15), 0 0 0 1.5px rgba(90, 68, 38, 0.14);
+  transition: transform 0.4s var(--jelly);
+}
+.tomorrow-item:hover { transform: scale(1.04) rotate(-0.3deg); }
+.tomorrow-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 19px;
+  letter-spacing: 0.5px;
+  line-height: 1.6;
+  color: #39342c;
+}
+.tomorrow-est {
+  flex: none;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--ink-faint);
+  margin-right: 8px;
+}
+.tomorrow-del {
+  flex: none;
+  border: none;
+  cursor: pointer;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #7a5c3a;
+  background: rgba(120, 90, 50, 0.12);
+  transition: transform 0.35s var(--jelly), background 0.3s ease, color 0.3s ease;
+}
+.tomorrow-del:hover {
+  background: rgba(178, 60, 44, 0.16);
+  color: #a93426;
+  transform: scale(1.2) rotate(90deg);
+}
+.tomorrow-empty {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  letter-spacing: 2px;
+  color: rgba(74, 56, 32, 0.55);
+}
+.tomorrow-add { display: flex; gap: 8px; }
+#tomorrow-input {
+  flex: 1;
+  min-width: 0;
+  border: 2px solid rgba(90, 68, 38, 0.28);
+  border-radius: 9px 12px 8px 13px / 12px 9px 13px 8px;
+  background: rgba(255, 250, 235, 0.4);
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 18px;
+  letter-spacing: 0.5px;
+  color: #39342c;
+  outline: none;
+}
+#tomorrow-input::placeholder { color: rgba(110, 103, 90, 0.55); }
+#tomorrow-input:focus {
+  border-color: rgba(178, 60, 44, 0.5);
+  box-shadow: 0 0 0 3px rgba(201, 92, 116, 0.12);
+}
+.tomorrow-add .btn-bamboo { padding: 10px 16px; font-size: 17px; letter-spacing: 1px; }
+.drawer-actions .btn-bamboo,
+.drawer-actions .btn-cinnabar {
+  font-size: 17px;
+  padding: 11px 24px;
+}
+.drawer-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+/* ───────────────────────── 十一、通用按钮（绢布纹理） ───────────────────────── */
+.btn-bamboo, .btn-cinnabar {
+  position: relative;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  letter-spacing: 2px;
+  padding: 10px 22px;
+  border-radius: 12px 15px 11px 16px / 15px 12px 16px 11px;
+  transition: transform 0.4s var(--jelly), box-shadow 0.3s ease;
+}
+.btn-bamboo {
+  color: #3d5c42;
+  background: linear-gradient(135deg, #e8eede, #c6d6bc 60%, #a9c0a0);
+  box-shadow: inset 0 2px 4px rgba(57, 52, 44, 0.15), 0 2px 6px rgba(57, 52, 44, 0.12);
+}
+.btn-cinnabar {
+  color: #fff7ef;
+  background: linear-gradient(135deg, #e893a5, #c9556d 48%, #b23c2c);
+  box-shadow: inset 0 2px 5px rgba(120, 30, 20, 0.3), 0 3px 9px rgba(178, 60, 44, 0.3);
+}
+/* 绢布噪点 + 织纹（禁止纯色块） */
+.btn-bamboo::after, .btn-cinnabar::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background-image:
+    var(--tex-noise),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(57, 52, 44, 0.03) 0 1px, transparent 1px 3px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.btn-bamboo:hover, .btn-cinnabar:hover { transform: scale(1.1) rotate(0.5deg); }
+.btn-bamboo:active, .btn-cinnabar:active { transform: scale(0.97); }
+
+/* ───────────────────────── 十二、全局动效工具 ───────────────────────── */
+/* 水墨涟漪（第四步由点击事件按坐标触发；样式先行） */
+.ink-ripple {
+  position: fixed;
+  z-index: 70;
+  width: 96px; height: 96px;
+  margin: -48px 0 0 -48px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(201, 92, 116, 0.34), rgba(201, 92, 116, 0.12) 45%, transparent 70%);
+  border: 1.5px solid rgba(201, 92, 116, 0.38);
+  animation: ink-ripple 0.9s ease-out both;
+}
+@keyframes ink-ripple {
+  from { transform: scale(0); opacity: 0.95; }
+  to   { transform: scale(2.7); opacity: 0; }
+}
+
+/* 全局特效层（花瓣雨/庆祝） */
+.fx-layer {
+  position: fixed; inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 70;
+}
+
+/* ───────────────────────── 十三、启动遮罩（两幕揭幕） ───────────────────────── */
+.splash {
+  position: fixed; inset: 0;
+  z-index: 100;
+  background-image: var(--tex-noise),
+    linear-gradient(160deg, #f8f2e3 0%, #f4ecda 55%, #f0e6d0 100%);
+  background-blend-mode: soft-light, normal;
+}
+.splash.is-off { display: none; }
+.splash.is-hiding {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+#splash-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* 第二幕照片容器：初始隐藏，登场时自极小放大铺满 */
+.splash-photo-box {
+  position: absolute; inset: 0;
+  transform: scale(0.06);
+  opacity: 0;
+}
+.splash-photo-box.is-zoom {
+  animation: photo-zoom 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;  /* 开场提速：与 particles.js 收尾计时一致 */
+}
+@keyframes photo-zoom {
+  0%   { transform: scale(0.06); opacity: 0; }
+  4%   { opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+/* 荷叶占位：meet 模式整叶完整居中，不裁切（放大时如照片般展开）
+   2026-08-14：viewBox 与符号统一为内容框 0 0 120 136（含全部叶缘+投影），
+   顶部余量自然给出下移效果；不再用 top 偏移——那会改变盒子、诱发视口裁切 */
+.splash-photo-leaf {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+}
+/* 真实照片：object-fit: cover 保证任何比例都占满全屏 */
+#splash-photo-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+#splash-photo-img.is-on { opacity: 1; }
+
+/* 底部题字：成伞后仍停留，散场前才慢慢隐去 */
+.splash-title {
+  position: absolute;
+  left: 0; right: 0; bottom: 56px;
+  text-align: center;
+  transition: opacity 0.8s ease;
+}
+.splash-title.is-fading { opacity: 0; }
+.splash-title h1 {
+  margin: 0 0 6px;
+  font-size: 48px;
+  letter-spacing: 14px;
+  text-indent: 14px;
+  color: var(--ink);
+}
+.splash-title p {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 5px;
+  color: var(--ink-faint);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   第二步 · 粒子系统配套样式（particles.js）
+   ═══════════════════════════════════════════════════════════ */
+.fx-layer canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* 骤雨：烟雨朦胧滤镜层（四周氤氲） */
+.rain-fog {
+  position: absolute;
+  inset: -6%;
+  background: radial-gradient(120% 90% at 50% 34%,
+    rgba(150, 168, 188, 0) 42%,
+    rgba(150, 168, 188, 0.20) 72%,
+    rgba(124, 146, 170, 0.28) 100%);
+  filter: blur(26px);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  pointer-events: none;
+}
+.rain-fog.is-on { opacity: 1; }
+/* 骤雨：满屏氤氲浅染 */
+.rain-tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(150, 168, 190, 0.10), rgba(140, 158, 180, 0.16));
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  pointer-events: none;
+}
+.rain-tint.is-on { opacity: 1; }
+
+/* ═══════════════════════════════════════════════════════════
+   第三步 · app.js 配套样式
+   ═══════════════════════════════════════════════════════════ */
+/* 添加 / 编辑行 */
+.add-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background-image: var(--tex-noise),
+    linear-gradient(180deg, rgba(255, 252, 243, 0.9), rgba(248, 240, 220, 0.82));
+  background-blend-mode: soft-light, normal;
+  border-radius: 10px 14px 12px 16px / 14px 10px 16px 12px;
+  box-shadow: 0 2px 10px rgba(57, 52, 44, 0.1);
+  animation: item-in 0.4s var(--jelly) both;
+}
+.task-input {
+  flex: 1;
+  min-width: 60px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 17px;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+  border-bottom: 2px dashed rgba(110, 103, 90, 0.4);
+  padding: 4px 2px;
+}
+.task-input:focus { border-bottom-color: rgba(201, 92, 116, 0.55); }
+/* 预计时间小输入框 */
+.est-input {
+  flex: none;
+  width: 68px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  color: var(--ink-soft);
+  border-bottom: 2px dashed rgba(110, 103, 90, 0.3);
+  padding: 4px 2px;
+  text-align: center;
+}
+.est-input::placeholder { color: rgba(110, 103, 90, 0.45); }
+.est-input:focus { border-bottom-color: var(--bamboo); }
+/* 隐藏数字输入框的上下箭头 */
+.est-input::-webkit-inner-spin-button,
+.est-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.est-input[type="number"] { -moz-appearance: textfield; }
+.mini-ok, .mini-no {
+  flex: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  letter-spacing: 2px;
+  padding: 6px 14px;
+  border-radius: 8px 10px 7px 11px / 10px 8px 11px 7px;
+  transition: transform 0.35s var(--jelly), background 0.3s ease;
+}
+.mini-ok {
+  color: #fff7ef;
+  background: linear-gradient(135deg, #e893a5, #c9556d 48%, #b23c2c);
+  box-shadow: 0 2px 6px rgba(178, 60, 44, 0.3);
+}
+.mini-no { color: #4a6b4e; background: rgba(95, 135, 99, 0.16); }
+.mini-ok:hover { transform: scale(1.1) rotate(1deg); }
+.mini-no:hover { transform: scale(1.1) rotate(-1deg); background: rgba(95, 135, 99, 0.26); }
+
+/* 周视图：下钻选中折 */
+.fold-panel.is-selected {
+  background-color: rgba(201, 92, 116, 0.1);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(201, 92, 116, 0.45),
+    inset 2px 0 7px -3px rgba(57, 52, 44, 0.16),
+    inset -2px 0 7px -3px rgba(57, 52, 44, 0.16);
+}
+/* 屏风上的景画与诗句 */
+.fold-pic {
+  width: 64px; height: 46px;
+  margin-top: 2px;
+  opacity: 0.9;
+}
+.fold-verse {
+  writing-mode: vertical-rl;
+  margin: 14px 0 0;
+  font-size: 18px;
+  letter-spacing: 4px;
+  color: rgba(57, 52, 44, 0.85);
+}
+
+/* 月导航 */
+.month-nav { display: flex; gap: 8px; align-items: center; }
+.nav-arrow {
+  width: 34px; height: 34px;
+  border: none;
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+  color: #4a6b4e;
+  background: linear-gradient(135deg, #e8eede, #cfdcbf);
+  border-radius: 9px 11px 8px 12px / 11px 9px 12px 8px;
+  box-shadow: inset 0 2px 4px rgba(57, 52, 44, 0.15), 0 2px 4px rgba(57, 52, 44, 0.1);
+  transition: transform 0.35s var(--jelly);
+}
+.nav-arrow:hover { transform: scale(1.12) rotate(3deg); }
+.nav-today {
+  border: none;
+  cursor: pointer;
+  font-size: 13.5px;
+  letter-spacing: 2px;
+  color: var(--ink-soft);
+  background: rgba(95, 135, 99, 0.12);
+  padding: 8px 12px;
+  border-radius: 9px 11px 8px 12px / 11px 9px 12px 8px;
+  transition: transform 0.35s var(--jelly), background 0.3s ease;
+}
+.nav-today:hover { transform: scale(1.08); background: rgba(95, 135, 99, 0.2); }
+
+/* 月视图：左侧「旧账本」——旧纸账页（泛黄纸底 + 竖格行线 + 朱印角章 + 朱砂题头线），
+   自左侧果冻滑入（不再用竹筒样式，右侧让位给诗签飘带） */
+.month-scroll {
+  position: absolute;
+  top: 76px; left: 26px; bottom: 150px;
+  width: 300px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 20px 16px;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(57, 52, 44, 0.09) 0 1px, transparent 1px 66px),
+    var(--tex-noise),
+    linear-gradient(180deg, #f6eed9, #efe4c8 70%, #e8dbbb);
+  background-blend-mode: normal, soft-light, normal;
+  border-radius: 14px 18px 12px 20px / 18px 14px 20px 12px;
+  box-shadow: -8px 10px 30px rgba(57, 52, 44, 0.30), inset 0 0 0 1.5px rgba(110, 103, 90, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-112%);
+  transition: transform 0.55s var(--jelly), opacity 0.35s ease;
+}
+.month-scroll.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+/* 账页角章：右上一点朱印「账」 */
+.month-scroll::after {
+  content: "账";
+  position: absolute;
+  top: 10px; right: 46px;
+  width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  color: #f8f1df;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 7px 8px 6px 9px / 8px 7px 9px 6px;
+  transform: rotate(-6deg);
+  box-shadow: 0 2px 4px rgba(57, 52, 44, 0.2);
+  opacity: 0.9;
+  z-index: 2;
+}
+.ms-title {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: var(--ink);
+  padding: 4px 110px 10px;   /* 左右让位给角章与「合上」 */
+  border-bottom: 2px solid rgba(193, 63, 47, 0.45);   /* 朱砂题头线 */
+}
+.ms-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 2px;
+  flex: 1;
+  overflow-y: auto;
+}
+.ms-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 2px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--ink);
+  border-bottom: 1px dashed rgba(57, 52, 44, 0.14);
+}
+.ms-item:last-child { border-bottom: none; }
+.ms-item .detail-mark { margin-top: 5px; }
+.ms-item.is-done {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: rgba(201, 92, 116, 0.5);
+}
+.ms-summary {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.7;
+  letter-spacing: 1px;
+  color: var(--ink);
+  background: rgba(242, 228, 197, 0.45);
+  border-radius: 4px 8px 4px 8px;
+  border: 1px dashed rgba(149, 125, 91, 0.3);
+  position: relative;
+}
+.ms-summary::before {
+  content: '小结';
+  position: absolute;
+  top: -8px; left: 8px;
+  font-size: 11px;
+  color: #a93426;
+  background: #faf6ed;
+  padding: 0 6px;
+  letter-spacing: 2px;
+}
+.ms-empty {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: var(--ink-faint);
+}
+.ms-close {
+  position: absolute;
+  top: 10px; right: 12px;
+  z-index: 2;
+  border: none;
+  cursor: pointer;
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: #7a5c3a;
+  background: rgba(120, 90, 50, 0.14);
+  box-shadow: 0 1px 3px rgba(57, 52, 44, 0.15);
+  transition: transform 0.35s var(--jelly), background 0.3s ease, color 0.3s ease;
+}
+.ms-close:hover {
+  background: rgba(178, 60, 44, 0.16);
+  color: #a93426;
+  transform: scale(1.08) rotate(2deg);
+}
+
+/* ───────────────────────── 功过格（周/月进度总览） ───────────────────────── */
+/* 账页卡片：与进度笺同款的旧纸笺 */
+.report-card {
+  max-width: 820px;
+  margin: 0 auto 26px;
+  padding: 20px 24px 18px;
+  background-image: var(--tex-noise),
+    linear-gradient(180deg, rgba(255, 252, 243, 0.92), rgba(248, 240, 220, 0.85));
+  background-blend-mode: soft-light, normal;
+  border-radius: 14px 18px 12px 20px / 18px 14px 20px 12px;
+  box-shadow: 0 2px 10px rgba(57, 52, 44, 0.10), inset 0 0 0 1px rgba(110, 103, 90, 0.10);
+}
+.report-card-title {
+  margin: 0 0 14px;
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: var(--ink);
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(57, 52, 44, 0.22);
+}
+.report-card-note {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  letter-spacing: 2px;
+  color: var(--ink-faint);
+}
+
+/* 本月墨迹格：每日一格，按完成度染墨（与七日屏风墨点同色系） */
+.report-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  max-width: 400px;
+  margin: 0 auto;
+}
+/* 每日一格：黛蓝墨块自底向上按完成度注满 + 格内「成/总」具体值，可点击看当日账 */
+.rg-day {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px 10px 7px 11px / 10px 8px 11px 7px;
+  box-shadow: inset 0 0 0 1px rgba(110, 103, 90, 0.16);
+  background: rgba(255, 252, 243, 0.55);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.35s var(--jelly);
+}
+.rg-day.is-ghost { visibility: hidden; }
+.rg-day.is-none { background: rgba(255, 252, 243, 0.3); }
+.rg-fill {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, #6f93ad, #3d5a76);   /* 黛蓝块 */
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.3);
+  transition: height 0.8s var(--jelly);
+}
+.rg-daynum {
+  position: absolute;
+  top: 3px; left: 0; right: 0;
+  text-align: center;
+  z-index: 1;
+  font-size: 13px;
+  color: var(--ink-soft);
+  text-shadow: 0 1px 2px rgba(255, 252, 243, 0.9);
+}
+.rg-val {
+  position: absolute;
+  bottom: 3px; left: 0; right: 0;
+  text-align: center;
+  z-index: 1;
+  font-size: 10.5px;
+  letter-spacing: 0.5px;
+  color: var(--ink-soft);
+  text-shadow: 0 1px 2px rgba(255, 252, 243, 0.9);
+}
+.rg-day.is-none .rg-daynum { color: var(--ink-faint); }
+.rg-day.is-high .rg-daynum,
+.rg-day.is-high .rg-val {
+  color: #f3ead2;
+  text-shadow: 0 1px 2px rgba(40, 60, 80, 0.5);
+}
+.rg-day.is-today { box-shadow: inset 0 0 0 2px rgba(193, 63, 47, 0.65), 0 1px 3px rgba(57, 52, 44, 0.15); }
+.rg-day:hover { transform: scale(1.1); z-index: 2; }
+
+/* 完成走势：近九十日折线（竖直刻度固定 + 图表区可横滑；左滑回看往日） */
+.rt-chart { position: relative; }
+.rt-ylabels {
+  position: absolute;
+  left: 2px; top: 0; bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--ink-faint);
+  letter-spacing: 0.5px;
+  pointer-events: none;
+}
+.rt-scroll {
+  margin-left: 40px;
+  overflow-x: auto;
+  cursor: grab;
+  scrollbar-width: none;               /* 藏滚动条，拖动即滑 */
+}
+.rt-scroll::-webkit-scrollbar { display: none; }
+.rt-scroll:active { cursor: grabbing; }
+.rt-plot { position: relative; padding-right: 10px; }
+.rt-inner { position: relative; width: 1260px; }
+.rt-chart svg { display: block; width: 100%; height: 110px; }
+.rt-guide { stroke: rgba(57, 52, 44, 0.12); stroke-width: 1; stroke-dasharray: 3 5; }
+.rt-line {
+  fill: none;
+  stroke: #3d5a76;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.rt-area { fill: rgba(61, 90, 118, 0.14); }
+.rt-today-dot {
+  position: absolute;
+  width: 8px; height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #c13f2f;
+  box-shadow: 0 0 0 2px rgba(193, 63, 47, 0.25);
+  pointer-events: none;
+}
+.rt-hover {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 1px;
+  background: rgba(193, 63, 47, 0.45);
+  pointer-events: none;
+}
+.rt-tip {
+  position: absolute;
+  top: -22px;
+  transform: translateX(-50%);
+  padding: 2px 9px;
+  background: rgba(255, 252, 243, 0.96);
+  border: 1px solid rgba(110, 103, 90, 0.25);
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--ink-soft);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(57, 52, 44, 0.15);
+}
+.rt-axis {
+  position: relative;
+  height: 18px;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  letter-spacing: 0.5px;
+}
+.rt-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+/* 尾部余量：拉到最右时「今日」停在视野中间，不被右上飘旗遮挡 */
+.rt-spacer {
+  width: 50%;
+  height: 1px;
+}
+/* 选中日详情：折线下方展开当日账（就地查看，不跳页） */
+.rt-detail {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: rgba(255, 252, 243, 0.85);
+  border: 1px dashed rgba(110, 103, 90, 0.25);
+  border-radius: 10px 12px 9px 13px / 12px 10px 13px 9px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--ink);
+}
+.rt-detail b {
+  color: var(--cinnabar);
+  font-weight: normal;
+  font-size: 15px;
+}
+.rt-task {
+  display: inline-block;
+  margin-right: 14px;
+  color: var(--ink-soft);
+}
+.rt-task.is-done {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: rgba(201, 92, 116, 0.5);
+}
+
+/* 本周墨条：七日七柱，每件事一段竹节（成者黛蓝、未成胭脂），自下而上堆叠 */
+.report-week-bars {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  align-items: flex-end;
+}
+.rg-week-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.rg-week-count { font-size: 13px; color: var(--ink-soft); letter-spacing: 1px; }
+.rg-week-stick {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  width: 30px;
+  min-height: 40px;
+  padding: 4px 3px;
+  background: rgba(57, 52, 44, 0.05);
+  border-radius: 7px 8px 6px 9px / 8px 7px 9px 6px;
+  box-shadow: inset 0 0 0 1px rgba(110, 103, 90, 0.12);
+}
+.rg-seg {
+  height: 9px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #e593a7, #c95c74);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+.rg-seg.is-done {
+  background: linear-gradient(90deg, #6f93ad, #3d5a76);
+}
+.rg-week-empty {
+  margin: auto;
+  font-size: 12px;
+  color: var(--ink-faint);
+  letter-spacing: 2px;
+}
+.rg-week-day { font-size: 13px; color: var(--ink-soft); letter-spacing: 1px; }
+
+/* 统计总账：行式条目 + 研墨进度条 */
+.report-stats { list-style: none; margin: 0; padding: 0; }
+.report-stats li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 4px;
+  border-bottom: 1px dashed rgba(57, 52, 44, 0.14);
+  font-size: 16px;
+  color: var(--ink);
+}
+.report-stats li:last-child { border-bottom: none; }
+.rg-stat-label { width: 64px; flex: none; letter-spacing: 2px; color: var(--ink-soft); }
+.rg-stat-num { flex: none; min-width: 130px; }
+.rg-stat-num b { color: var(--cinnabar); font-weight: normal; font-size: 19px; }
+.rg-stat-bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(57, 52, 44, 0.08);
+  box-shadow: inset 0 1px 2px rgba(57, 52, 44, 0.15);
+  overflow: hidden;
+}
+.rg-stat-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #7ba0c0, #3d5a76);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.3);
+  transition: width 0.9s var(--jelly);
+}
+/* 穿梭标签可点击回今天 */
+.shuttle-today { cursor: pointer; transition: color 0.3s ease; }
+.shuttle-today:hover { color: var(--rouge); }
+
+/* ═══════════════════════════════════════════════════════════
+   周期计（定周期计划）
+   ═══════════════════════════════════════════════════════════ */
+/* 周期计页：飘旗透明加重，不挡按钮 */
+body.in-cycle .poem-wrap { opacity: 0.28; }
+
+/* ── 周期计专属月历：宏观总览（精致国风版） ── */
+.cycle-calendar-wrap {
+  margin: 0 0 8px;
+  border-radius: 16px;
+  background: rgba(255, 252, 240, 0.55);
+  border: 2px solid transparent;
+  border-image: linear-gradient(135deg, rgba(185, 138, 62, 0.25), rgba(148, 138, 110, 0.12), rgba(61, 90, 118, 0.2)) 1;
+  box-shadow: 0 2px 10px rgba(57, 52, 44, 0.05);
+  padding: 14px;
+  overflow: hidden;
+  position: relative; /* 为 tooltip 定位锚点 */
+}
+.cycle-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  position: relative;
+}
+.cc-head {
+  text-align: center;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--ink-soft);
+  padding: 7px 2px 8px;
+  letter-spacing: 1px;
+  border-bottom: 1px solid rgba(148, 138, 110, 0.15);
+}
+.cc-head.is-weekend { color: var(--rouge); }
+.cc-cell {
+  position: relative;
+  text-align: center;
+  padding: 4px 2px 6px;
+  min-height: 50px;
+  border-radius: 6px;
+  background: rgba(255, 252, 240, 0.25);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+  cursor: default;
+  overflow: hidden;
+}
+.cc-cell:hover { background: rgba(255, 248, 228, 0.65); box-shadow: 0 0 0 1px rgba(185, 138, 62, 0.2); }
+.cc-cell.is-ghost { opacity: 0; pointer-events: none; }
+.cc-cell.is-today {
+  background: rgba(193, 63, 47, 0.06);
+  box-shadow: inset 0 0 0 1.5px rgba(193, 63, 47, 0.3);
+}
+.cc-cell.is-today:hover { box-shadow: inset 0 0 0 1.5px rgba(193, 63, 47, 0.45), 0 0 0 1px rgba(185, 138, 62, 0.15); }
+.cc-num {
+  display: block;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--ink);
+  margin-bottom: 3px;
+  line-height: 1;
+}
+.cc-cell.is-today .cc-num { color: var(--rouge); }
+
+/* 节气封印 — 仿印章小红字 */
+.cc-term-seal {
+  display: block;
+  position: absolute;
+  top: 3px; right: 3px;
+  font-size: 9px;
+  font-weight: bold;
+  color: var(--rouge);
+  opacity: 0.7;
+  letter-spacing: 1px;
+  transform: rotate(4deg);
+  pointer-events: none;
+  background: rgba(255, 252, 240, 0.7);
+  padding: 0 2px;
+  border-radius: 2px;
+  line-height: 1.2;
+}
+.cc-cell.is-term .cc-num { color: var(--rouge); }
+
+/* 今日标志 — 仿朱砂圆印 */
+.cc-today-seal {
+  display: inline-block;
+  position: absolute;
+  bottom: 3px; right: 3px;
+  width: 16px; height: 16px;
+  line-height: 16px;
+  font-size: 10px;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(193, 63, 47, 0.75);
+  border-radius: 50%;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 1px 2px rgba(193, 63, 47, 0.3);
+}
+
+/* 横条容器 */
+.cc-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: stretch;
+  padding: 0 2px;
+}
+.cc-bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--cc-color, #b98a3e);
+  opacity: 0.78;
+  transition: opacity 0.2s ease, transform 0.2s var(--jelly);
+  position: relative;
+}
+.cc-bar:hover { opacity: 1; transform: scaleY(1.7); }
+.cc-bar-start { border-radius: 3px 3px 3px 0; }
+.cc-bar-end { border-radius: 3px 3px 0 3px; }
+.cc-bar-single { border-radius: 3px; }
+.cc-bar-done { opacity: 0.45; }
+.cc-bar-done::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px; color: #fff; font-weight: bold;
+  text-shadow: 0 0 2px rgba(0,0,0,0.3);
+}
+.cc-bar-undone { opacity: 0.5; background: repeating-linear-gradient(45deg, var(--cc-color), var(--cc-color) 2px, transparent 2px, transparent 4px) !important; }
+
+/* ── 悬停弹出 Tooltip ── */
+.cc-tooltip {
+  position: absolute;
+  z-index: 50;
+  pointer-events: none;
+  min-width: 200px; max-width: 280px;
+  padding: 12px 14px;
+  background: rgba(255, 252, 240, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(185, 138, 62, 0.35);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(57, 52, 44, 0.15), 0 0 0 1px rgba(255,255,255,0.5) inset;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  animation: cc-tip-in 0.2s var(--jelly) both;
+}
+@keyframes cc-tip-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.cc-tip-header {
+  font-family: var(--font-title);
+  font-size: 15px;
+  color: var(--ink);
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(148, 138, 110, 0.25);
+  letter-spacing: 2px;
+}
+.cc-tip-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dotted rgba(148, 138, 110, 0.1);
+}
+.cc-tip-row:last-child { border-bottom: none; }
+.cc-tip-dot {
+  width: 8px; height: 8px; flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 3px currentColor;
+}
+.cc-tip-text {
+  flex: 1; min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  word-break: break-all;
+}
+.cc-tip-range {
+  font-size: 11px; color: var(--ink-faint); letter-spacing: 1px;
+  white-space: nowrap;
+}
+.cc-tip-done {
+  font-size: 11px; font-weight: bold;
+  color: #3d6b3f;
+  background: rgba(95, 135, 99, 0.15);
+  padding: 1px 6px; border-radius: 6px;
+  white-space: nowrap;
+}
+.cc-tip-undone {
+  font-size: 11px; font-weight: bold;
+  color: #a84355;
+  background: rgba(201, 92, 116, 0.12);
+  padding: 1px 6px; border-radius: 6px;
+  white-space: nowrap;
+}
+.cc-tip-active {
+  font-size: 11px; font-weight: bold;
+  color: #2d4a62;
+  background: rgba(61, 90, 118, 0.12);
+  padding: 1px 6px; border-radius: 6px;
+  white-space: nowrap;
+}
+.cc-tip-future {
+  font-size: 11px; font-weight: bold;
+  color: var(--ink-soft);
+  background: rgba(176, 167, 146, 0.12);
+  padding: 1px 6px; border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* 图例圆点 */
+.cc-legend-dot {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; flex: none;
+  border-radius: 50%;
+  font-size: 9px; color: #fff; font-weight: bold;
+  margin-right: 4px;
+  vertical-align: middle;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+/* 分隔线 */
+.cycle-divider {
+  margin: 18px 0 14px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(185, 138, 62, 0.3), transparent);
+  position: relative;
+}
+.cycle-divider::after {
+  content: "⌛";
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 252, 240, 0.9);
+  padding: 0 10px;
+  color: var(--gold);
+  font-size: 14px;
+}
+
+/* ── 周期计列表 ── */
+.cycle-list { list-style: none; margin: 0 0 20px; padding: 0; }
+.cycle-plan-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: rgba(255, 252, 240, 0.65);
+  box-shadow: 0 2px 8px rgba(57, 52, 44, 0.06), inset 0 1px 0 rgba(255,255,255,0.5);
+  border: 2px solid transparent;
+  border-image: linear-gradient(135deg, rgba(185, 138, 62, 0.25), rgba(193, 63, 47, 0.15), rgba(61, 90, 118, 0.2)) 1;
+  animation: cp-enter 0.5s var(--jelly) both;
+  transition: transform 0.3s var(--jelly), box-shadow 0.3s ease;
+}
+.cycle-plan-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(57, 52, 44, 0.1), inset 0 1px 0 rgba(255,255,255,0.5);
+}
+/* 四角小装饰：仿童画贴纸 */
+.cycle-plan-item::before {
+  content: "✦";
+  position: absolute;
+  top: -6px; right: 14px;
+  font-size: 14px;
+  color: var(--gold);
+  opacity: 0.6;
+  animation: cp-star-twinkle 2.5s ease-in-out infinite;
+}
+@keyframes cp-star-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.3); }
+}
+.cycle-plan-item:nth-child(1) { animation-delay: 0s; }
+.cycle-plan-item:nth-child(2) { animation-delay: 0.06s; }
+.cycle-plan-item:nth-child(3) { animation-delay: 0.12s; }
+.cycle-plan-item:nth-child(4) { animation-delay: 0.18s; }
+.cycle-plan-item:nth-child(5) { animation-delay: 0.24s; }
+@keyframes cp-enter {
+  from { opacity: 0; transform: translateX(-24px) rotate(-1deg); }
+  to   { opacity: 1; transform: translateX(0) rotate(0); }
+}
+
+.cycle-plan-item.cp-done { border-color: rgba(95, 135, 99, 0.5); background: rgba(227, 247, 225, 0.55); }
+.cycle-plan-item.cp-undone { border-color: rgba(201, 92, 116, 0.45); background: rgba(255, 238, 241, 0.5); }
+.cycle-plan-item.cp-active { border-color: rgba(61, 90, 118, 0.45); background: rgba(232, 242, 252, 0.45); }
+.cycle-plan-item.cp-future { border-color: rgba(176, 167, 146, 0.3); }
+
+.cp-body { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+.cp-flower {
+  width: 44px; height: 44px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px; line-height: 1;
+  border-radius: 12px;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 240, 200, 0.7), rgba(185, 138, 62, 0.15));
+  color: var(--gold);
+  box-shadow: 0 2px 6px rgba(185, 138, 62, 0.15);
+}
+.cp-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cp-status {
+  font-size: 14px; letter-spacing: 1.5px;
+  padding: 2px 10px; border-radius: 12px;
+  width: fit-content;
+  font-weight: bold;
+}
+.cp-status.cp-done { background: rgba(95, 135, 99, 0.2); color: #2d5a2f; }
+.cp-status.cp-undone { background: rgba(201, 92, 116, 0.18); color: #9a3a4a; }
+.cp-status.cp-active { background: rgba(61, 90, 118, 0.18); color: #1e3a52; }
+.cp-status.cp-future { background: rgba(176, 167, 146, 0.18); color: var(--ink-soft); }
+
+.cp-text { font-size: 18px; color: var(--ink); letter-spacing: 0.5px; word-break: break-all; }
+.cp-range { font-size: 14px; color: var(--ink-soft); letter-spacing: 1.5px; }
+.cp-actions { display: flex; gap: 10px; flex: none; }
+.cp-actions .mini-btn { font-size: 14px; padding: 5px 12px; }
+.cp-toggle { min-width: 56px; }
+
+/* 周期计添加行 */
+.cp-add-row {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 20px;
+  background: rgba(255, 252, 240, 0.55);
+  border: 2px dashed rgba(185, 138, 62, 0.3) !important;
+  border-image: none !important;
+}
+.cp-add-row::before { content: none; }
+.cp-name-input {
+  flex: 1; min-width: 180px;
+  padding: 10px 14px;
+  border: 2px dashed rgba(110, 103, 90, 0.35);
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  outline: none;
+}
+.cp-name-input:focus { border-color: var(--dai); border-style: solid; }
+.cp-date-input {
+  padding: 10px 12px;
+  border: 2px dashed rgba(110, 103, 90, 0.35);
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  outline: none;
+  width: 136px;
+}
+.cp-date-input:focus { border-color: var(--dai); border-style: solid; }
+.cp-date-sep { color: var(--ink-faint); font-size: 16px; }
+.cp-edit-input {
+  flex: 1; width: 100%; box-sizing: border-box;
+  padding: 8px 12px;
+  border: 2px dashed rgba(61, 90, 118, 0.4);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  outline: none;
+}
+
+/* ── 日视图中周期计划区块 ── */
+.day-cycle-section {
+  margin-top: 26px;
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: rgba(255, 250, 238, 0.55);
+  border: 2px solid transparent;
+  border-image: linear-gradient(180deg, rgba(185, 138, 62, 0.2), rgba(148, 138, 110, 0.1)) 1;
+  box-shadow: 0 2px 8px rgba(57, 52, 44, 0.04);
+}
+.cycle-day-title {
+  font-family: var(--font-title);
+  font-size: 19px; font-weight: normal;
+  color: var(--ink-soft);
+  margin: 0 0 16px;
+  letter-spacing: 2.5px;
+}
+.cycle-day-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 14px; margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(255, 252, 240, 0.55);
+  transition: transform 0.3s var(--jelly);
+}
+.cycle-day-item:hover { transform: translateX(3px); }
+.cycle-day-item.cd-end-today {
+  background: rgba(255, 238, 241, 0.6);
+  border: 2px dashed rgba(201, 92, 116, 0.35);
+  animation: cd-pulse 2.2s ease-in-out infinite;
+}
+@keyframes cd-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 92, 116, 0.2); }
+  50% { box-shadow: 0 0 0 6px rgba(201, 92, 116, 0); }
+}
+.cycle-day-item.cd-end-past { background: rgba(245, 242, 237, 0.55); }
+.cycle-day-item.cd-active { background: rgba(232, 242, 252, 0.4); }
+
+.cd-flower {
+  width: 38px; height: 38px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 240, 200, 0.7), rgba(185, 138, 62, 0.12));
+  color: var(--gold);
+  box-shadow: 0 1px 4px rgba(185, 138, 62, 0.12);
+}
+.cd-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cd-text { font-size: 17px; color: var(--ink); letter-spacing: 0.5px; }
+.cd-range { font-size: 13px; color: var(--ink-soft); letter-spacing: 1.5px; }
+.cd-check { display: flex; gap: 10px; flex: none; }
+.cd-check .btn-bamboo { font-size: 14px; padding: 6px 16px; }
+.cd-check .btn-bamboo.is-on { background: var(--dai); color: #f7f1e2; border-color: var(--dai); }
+.cd-past-mark {
+  font-size: 14px; letter-spacing: 1.5px; flex: none;
+  padding: 5px 14px; border-radius: 10px; font-weight: bold;
+}
+.cd-past-mark.cd-done { background: rgba(95, 135, 99, 0.2); color: #2d5a2f; }
+.cd-past-mark.cd-undone { background: rgba(201, 92, 116, 0.18); color: #9a3a4a; }
+
+/* ── 月历上的周期计划指示点 ── */
+.cal-cp-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  margin: 1.5px;
+  vertical-align: middle;
+  opacity: 0.8;
+  transition: transform 0.25s var(--jelly), opacity 0.25s ease;
+  box-shadow: 0 0 3px currentColor;
+  animation: cp-dot-breathe 2.8s ease-in-out infinite;
+}
+@keyframes cp-dot-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+.cal-cp-dot:nth-child(odd) { animation-delay: 0.7s; }
+.cal-cp-dot:nth-child(even) { animation-delay: 1.4s; }
+.cal-cp-dot:hover { transform: scale(2.2); opacity: 1; }
+.day-cell:hover .cal-cp-dot { opacity: 1; }
+
+/* 周期计划图例 */
+.cal-cycle-legend {
+  display: flex; flex-wrap: wrap; gap: 8px 18px;
+  padding: 12px 16px; margin-top: 10px;
+  font-size: 14px; letter-spacing: 0.5px;
+  border-top: 1px dashed rgba(110, 103, 90, 0.15);
+}
+.cal-legend-item { white-space: nowrap; }
+
+/* 功过格周期计统计行 */
+.rg-stat-cycle { border-bottom: 1px dashed rgba(95, 135, 99, 0.2) !important; }
+
+/* ═══════════════════════════════════════════════════════════
+   第四步 · 微交互配套样式（microfx.js）
+   ═══════════════════════════════════════════════════════════ */
+/* 滚动视差错落：由 --stagger 变量驱动（滚动时 JS 逐项更新） */
+.task-item .task-body { transform: translateY(var(--stagger, 0px)); }
+/* 边栏题头：拖拽倾斜的手柄 */
+.sidebar .brand { cursor: grab; user-select: none; }
+/* ═══════════════════════════════════════════════════════════
+   十四、桌面浮窗 · 浮生今务（pet.js · 网页预览版）
+   ═══════════════════════════════════════════════════════════ */
+/* 浮窗本体：拖动 / 贴边隐藏 / 悬停浮现 / 点击开页（第五步迁真桌面悬浮窗） */
+.desk-pet {
+  position: fixed;
+  width: 240px;                 /* 加宽展示诗句；卡片高约 270px（贴边公式以此为基准） */
+  z-index: 80;                  /* 压在页面之上、启动遮罩(100)之下 */
+  cursor: grab;
+  touch-action: none;
+  user-select: none;            /* 浮窗是控件不是文档：禁止文字选中（防点击拖出蓝色选区） */
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 10px 16px rgba(57, 52, 44, 0.3));
+  transition: left 0.5s var(--jelly), top 0.5s var(--jelly),
+              opacity 0.3s ease, filter 0.3s ease;
+}
+.desk-pet.is-dragging { transition: none; cursor: grabbing; }
+.desk-pet:hover { filter: drop-shadow(0 14px 22px rgba(57, 52, 44, 0.36)); }
+
+/* 纸笺卡片（宣纸底 + 洒金 + 绢纹 + 暗花「浮」 + 页角折痕 + 双描边） */
+.pet-card {
+  position: relative;
+  overflow: hidden;
+  padding: 14px 16px 13px;
+  background-image: var(--tex-noise),
+    radial-gradient(1.2px 1.2px at 78% 16%, rgba(185, 138, 62, 0.35), transparent 2.4px),
+    radial-gradient(1px 1px at 16% 74%, rgba(185, 138, 62, 0.3), transparent 2.2px),
+    radial-gradient(0.9px 0.9px at 55% 42%, rgba(185, 138, 62, 0.26), transparent 2px),
+    repeating-linear-gradient(0deg, rgba(57, 52, 44, 0.016) 0 1px, transparent 1px 22px),
+    linear-gradient(180deg, rgba(255, 254, 249, 0.98), rgba(252, 246, 232, 0.97));
+  background-blend-mode: soft-light, normal, normal, normal, normal, normal;
+  border: 1.5px solid rgba(185, 138, 62, 0.5);
+  outline: 1px dashed rgba(185, 138, 62, 0.3);
+  outline-offset: -5px;
+  border-radius: 15px 19px 13px 21px / 19px 15px 21px 13px;
+  box-shadow: inset 0 0 0 3px rgba(255, 252, 243, 0.55), 0 2px 8px rgba(57, 52, 44, 0.12);
+  animation: pet-appear 0.8s var(--jelly) both,
+             pet-bob 4.2s ease-in-out 0.8s infinite alternate;
+}
+/* 页角折痕（右上，如被翻起的书页角） */
+.pet-card::before {
+  content: "";
+  position: absolute;
+  top: 0; right: 0;
+  width: 26px; height: 26px;
+  background:
+    linear-gradient(225deg, transparent 42%, rgba(57, 52, 44, 0.12) 42%, rgba(57, 52, 44, 0.12) 50%, transparent 50%),
+    linear-gradient(225deg, transparent 50%, rgba(255, 252, 240, 0.9) 50%, rgba(240, 232, 212, 0.95) 100%);
+  pointer-events: none;
+}
+/* 暗花「浮」字水印（垫在内容之下） */
+.pet-card::after {
+  content: "浮";
+  position: absolute;
+  right: 12px; bottom: -28px;
+  z-index: 0;
+  font-family: var(--font-title);
+  font-size: 96px;
+  color: rgba(57, 52, 44, 0.045);
+  pointer-events: none;
+}
+.pet-card > * { position: relative; z-index: 1; }
+@keyframes pet-appear {
+  from { transform: scale(0.5); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes pet-bob {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-5px); }
+}
+/* 题头：朱印「今」+ 朱砂题头线（字号上调） */
+.pet-head {
+  display: flex; align-items: center; gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 2px solid rgba(214, 87, 63, 0.65);
+}
+.pet-seal {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; flex: none;
+  font-size: 14px; color: #f8f1df;
+  background: linear-gradient(180deg, #e86347, #c13f2f);
+  border-radius: 7px 8px 6px 9px / 8px 7px 9px 6px;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.3), 0 1px 3px rgba(120, 30, 20, 0.3);
+}
+.pet-title { font-size: 16px; letter-spacing: 3px; color: var(--ink); }
+/* 退出软件小钮（仅桌面浮窗题头） */
+.pet-quit {
+  margin-left: auto;
+  border: 1px solid rgba(193, 63, 47, 0.4); cursor: pointer;
+  font-size: 11px; letter-spacing: 1px; padding: 2px 7px;
+  color: #a93426;
+  background: rgba(255, 252, 243, 0.85);
+  border-radius: 6px 7px 5px 8px / 7px 6px 8px 5px;
+  transition: transform 0.3s var(--jelly);
+}
+.pet-quit:hover { transform: scale(1.12) rotate(2deg); }
+/* 每日诗句：诗笺块（两行正文 + 出处，与右上诗签错位轮换；点击整块换句） */
+.pet-poem {
+  margin: 9px 0 8px;
+  padding: 8px 10px 7px;
+  text-align: center;
+  cursor: pointer;
+  background: rgba(255, 253, 246, 0.72);
+  border: 1px dashed rgba(185, 138, 62, 0.35);
+  border-radius: 10px 12px 9px 13px / 12px 10px 13px 9px;
+  transition: background 0.25s ease;
+}
+.pet-poem:hover { background: rgba(255, 254, 250, 0.92); }
+.pet-poem p {
+  margin: 0;
+  font-size: 15px; letter-spacing: 1.5px; line-height: 1.7;
+  color: var(--ink);
+}
+.pet-poem-src {
+  display: block; margin-top: 5px;
+  font-size: 11px; letter-spacing: 0.5px;
+  color: var(--ink-faint);
+}
+/* 当前任务文字（字号上调） */
+.pet-task {
+  margin: 0 0 11px; min-height: 46px;
+  font-size: 16px; line-height: 1.55; letter-spacing: 0.5px;
+  color: var(--ink);
+}
+.pet-task.is-empty { color: var(--ink-faint); }
+/* 预计时间小字 */
+.pet-est {
+  margin: -6px 0 8px;
+  font-size: 12px; letter-spacing: 1px;
+  color: var(--ink-faint);
+  text-align: center;
+}
+/* 计时：上下虚线框线围出「刻漏」区（字号上调） */
+.pet-timer {
+  display: flex; align-items: baseline; justify-content: center; gap: 8px;
+  margin: 0 0 12px;
+  padding: 7px 0 6px;
+  border-top: 1px dashed rgba(110, 103, 90, 0.22);
+  border-bottom: 1px dashed rgba(110, 103, 90, 0.22);
+}
+.pet-timer b {
+  font-family: var(--font-title); font-weight: normal;
+  font-size: 31px; letter-spacing: 1.5px; color: var(--cinnabar);
+}
+.pet-timer span { font-size: 12px; letter-spacing: 2px; color: var(--ink-faint); }
+.desk-pet.is-running .pet-timer b { animation: timer-pulse 2s ease-in-out infinite; }
+@keyframes timer-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+/* 控制按钮：暂停/继续（竹青）、结束（朱砂）；绢纹噪点 + 细描边（字号上调） */
+.pet-ctrl { display: flex; gap: 9px; }
+.pet-btn {
+  position: relative;
+  flex: 1; border: 1px solid rgba(74, 107, 78, 0.3); cursor: pointer;
+  font-size: 14.5px; letter-spacing: 3px; padding: 8px 0;
+  color: #4a6b4e;
+  background: linear-gradient(135deg, #f3f8e8, #d6e6c6 60%, #b9d0a8);
+  border-radius: 10px 12px 9px 13px / 12px 10px 13px 9px;
+  box-shadow: inset 0 2px 4px rgba(57, 52, 44, 0.15), 0 2px 6px rgba(57, 52, 44, 0.12);
+  transition: transform 0.35s var(--jelly), opacity 0.3s ease;
+}
+.pet-btn::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background-image: var(--tex-noise);
+  opacity: 0.22;
+  pointer-events: none;
+}
+.pet-btn:hover { transform: scale(1.06) rotate(0.5deg); }
+.pet-btn:active { transform: scale(0.96); }
+.pet-btn:disabled { opacity: 0.42; cursor: default; transform: none; }
+#pet-finish {
+  color: #fff7ef;
+  border-color: rgba(150, 50, 35, 0.35);
+  background: linear-gradient(135deg, #f2a8b8, #d45e74 48%, #bf4433);
+  box-shadow: inset 0 2px 5px rgba(120, 30, 20, 0.3), 0 3px 9px rgba(178, 60, 44, 0.3);
+}
+
+/* 点击蹦跳（pet.js 摘类；连续点击强制回流重播） */
+.desk-pet.is-hop { animation: pet-hop 0.65s var(--jelly); }
+@keyframes pet-hop {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.12, 0.92); }
+  55%  { transform: scale(0.96, 1.06); }
+  100% { transform: scale(1); }
+}
+
+/* 贴边隐藏：只露一条；悬停/浮现时滑出（该轴由 CSS 接管，pet.js 清内联值）
+   卡宽 240px、高约 270px：上贴 -240、下浮 297 */
+.desk-pet.docked-left  { left: -210px; opacity: 0.85; }
+.desk-pet.docked-left:hover, .desk-pet.docked-left.is-peek  { left: 8px; opacity: 1; }
+.desk-pet.docked-right { left: calc(100vw - 30px); opacity: 0.85; }
+.desk-pet.docked-right:hover, .desk-pet.docked-right.is-peek { left: calc(100vw - 248px); opacity: 1; }
+.desk-pet.docked-top   { top: -240px; opacity: 0.85; }
+.desk-pet.docked-top:hover, .desk-pet.docked-top.is-peek   { top: 8px; opacity: 1; }
+.desk-pet.docked-bottom { top: calc(100vh - 27px); opacity: 0.85; }
+.desk-pet.docked-bottom:hover, .desk-pet.docked-bottom.is-peek { top: calc(100vh - 297px); opacity: 1; }
+
+/* ── 今日花签：已计时长 + 「今务」当前任务选择 ── */
+.task-dur { flex: 1 1 100%; margin: 0; font-size: 12px; letter-spacing: 1px; color: var(--ink-faint); }
+.task-dur i { font-style: normal; }
+.task-dur i.est-ok { color: #4a6b4e; }
+.task-dur i.est-over { color: var(--cinnabar); }
+.task-dur i.est-under { color: var(--dai); }
+.task-dur:empty { display: none; }
+.cur-btn {
+  flex: none;
+  border: 1px solid rgba(193, 63, 47, 0.4); cursor: pointer;
+  font-size: 12.5px; letter-spacing: 1px; padding: 3px 9px;
+  color: #a93426;
+  background: rgba(255, 252, 243, 0.7);
+  border-radius: 8px 10px 7px 11px / 10px 8px 11px 7px;
+  transition: transform 0.35s var(--jelly), background 0.3s ease, color 0.3s ease;
+}
+.cur-btn:hover { transform: scale(1.1) rotate(1deg); }
+.cur-btn.is-cur {
+  color: #f8f1df;
+  border-color: transparent;
+  background: linear-gradient(135deg, #d4573f, #a93426);
+  box-shadow: 0 2px 6px rgba(178, 60, 44, 0.35);
+}
+
+/* 移至明日：竹青小钮，悬停如竹叶轻摇 */
+.move-tomorrow-btn {
+  flex: none;
+  border: 1px solid rgba(95, 135, 99, 0.45); cursor: pointer;
+  font-size: 12px; letter-spacing: 1px; padding: 3px 8px;
+  color: #4a6b4e;
+  background: rgba(255, 252, 243, 0.7);
+  border-radius: 8px 10px 7px 11px / 10px 8px 11px 7px;
+  transition: transform 0.35s var(--jelly), background 0.3s ease, color 0.3s ease;
+}
+.move-tomorrow-btn:hover {
+  transform: scale(1.1) rotate(-2deg);
+  background: rgba(95, 135, 99, 0.14);
+  border-color: rgba(95, 135, 99, 0.65);
+}
+
+/* ── 竹简册：当前任务竹片高亮 + 计时小字 ── */
+.bamboo-slip { flex-direction: column; gap: 6px; }
+.bamboo-slip.is-cur {
+  background:
+    repeating-linear-gradient(0deg, rgba(90, 68, 38, 0.08) 0 2px, transparent 2px 34px),
+    linear-gradient(90deg, #f6e9cd, #e8d4a8 55%, #dcc794);
+  box-shadow: inset 0 0 0 1.5px rgba(201, 92, 116, 0.5), 1px 2px 4px rgba(0, 0, 0, 0.3);
+}
+.slip-dur { font-size: 9.5px; letter-spacing: 0.5px; color: rgba(110, 103, 90, 0.85); }
+
+/* ── 旧账本与走势图里的时长 / 今务小标 ── */
+.ms-dur { font-style: normal; margin-left: 6px; font-size: 12px; color: var(--ink-soft); }
+.ms-cur {
+  font-style: normal; margin-left: 6px; padding: 1px 5px;
+  font-size: 11px; color: #f8f1df;
+  background: linear-gradient(180deg, #d4573f, #a93426);
+  border-radius: 4px 5px 3px 6px / 5px 4px 6px 3px;
+}
+
+/* ── 许仙·小白立绘剪影（今日页与开场背景，朦胧半透明） ── */
+.chara-bg {
+  position: absolute;
+  bottom: -3%;
+  width: auto;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.9;
+}
+.chara-bg.left  { left: -4%;  height: 74vh; }
+.chara-bg.right { right: -3%; height: 78vh; }
+/* 今日页：立绘缩小并上移（开场大小不动），垫在内容之下 */
+.view-day .chara-bg.left  { height: 46vh; bottom: 12%; }
+.view-day .chara-bg.right { height: 50vh; bottom: 10%; }
+.view-day > :not(.chara-bg) { position: relative; z-index: 1; }
+/* 开场：剪影更朦胧，垫在粒子画布与照片之下 */
+.splash .chara-bg { height: 62vh; opacity: 0.75; }
+
+/* ── 点击浮窗：关闭/打开软件主页（桌面语义；Tauri 打包后即真窗口隐藏/呼出） ── */
+.app-shell { transition: opacity 0.45s ease; }
+.app-hidden .app-shell { opacity: 0; pointer-events: none; }
+.app-hidden .poem-wrap { opacity: 0; pointer-events: none; }
+.app-hidden .decor-layer { opacity: 0; }
+.app-hidden .fx-layer { opacity: 0; }
+
+/* ── 设置页配套 ── */
+.settings-path {
+  margin: 4px 0;
+  font-size: 15px; letter-spacing: 1px; line-height: 1.6;
+  color: #4a6b4e;
+  word-break: break-all;
+}
+.settings-note {
+  margin: 6px 0 0;
+  font-size: 13px; letter-spacing: 1px;
+  color: var(--ink-faint);
+}
+.settings-actions { display: flex; gap: 12px; margin-top: 14px; }
+/* Tauri 模式：主窗口隐藏页内浮窗（真浮窗在独立窗口） */
+.is-tauri .desk-pet { display: none; }
+
+/* ── 工时可见性配套 ── */
+/* 任务行「已计」：0 值时整行隐藏（浮窗每秒实时刷新它） */
+.task-dur:empty { display: none; }
+/* 屏风折上的当日工时 */
+.fold-work { font-size: 11px; letter-spacing: 0.5px; color: #4a6b4e; }
+/* 月历格子右下角的当日工时 */
+.cal-work {
+  position: absolute; bottom: 4px; right: 4px;
+  font-size: 8.5px; letter-spacing: 0; color: #4a6b4e;
+}
+/* 工时走势折线（竹青） */
+.rt-line-work { stroke: #5f8763; }
+.rt-area-work { fill: rgba(95, 135, 99, 0.16); }
+/* 今日页头总工时（进度笺内，竹青字 + 朱红数值） */
+.day-work-total { margin: 4px 0 0; font-size: 13px; letter-spacing: 1px; color: #4a6b4e; }
+.day-work-total b { color: var(--cinnabar); font-weight: normal; }
+/* 旧账本当日工时汇总 */
+.ms-work { margin: 0 0 10px; text-align: center; font-size: 13px; letter-spacing: 1px; color: #4a6b4e; }
+
+/* ── 走势图控制条（范围 / 横轴 / 纵轴） ── */
+.rt-controls {
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  align-items: center; margin: -4px 0 12px;
+}
+.rt-ctl-group {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; letter-spacing: 1px; color: var(--ink-faint);
+}
+.rt-controls button {
+  border: 1px solid rgba(110, 103, 90, 0.3); cursor: pointer;
+  font-size: 11.5px; letter-spacing: 1px; padding: 3px 9px;
+  color: var(--ink-soft);
+  background: rgba(255, 252, 243, 0.7);
+  border-radius: 7px 9px 6px 10px / 9px 7px 10px 6px;
+  transition: transform 0.3s var(--jelly), background 0.25s ease, color 0.25s ease;
+}
+.rt-controls button:hover { transform: scale(1.08); }
+.rt-controls button.is-on {
+  color: #f8f1df; border-color: transparent;
+  background: linear-gradient(135deg, #d4573f, #a93426);
+  box-shadow: 0 2px 5px rgba(178, 60, 44, 0.3);
+}
+/* 工时走势画布更高（波动放大看细节） */
+.rt-chart-work svg { height: 180px; }
+/* 走势数据点（完成=黛蓝 / 工时=竹青） */
+.rt-dots circle { fill: #3d5a76; opacity: 0.85; }
+.rt-dots-work circle { fill: #5f8763; opacity: 0.85; }
+/* 定位日期选择器 */
+.rt-jump {
+  font-family: inherit; font-size: 12px; letter-spacing: 0.5px;
+  color: var(--ink-soft);
+  background: rgba(255, 252, 243, 0.8);
+  border: 1px solid rgba(110, 103, 90, 0.35);
+  border-radius: 7px 9px 6px 10px / 9px 7px 10px 6px;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+/* 横轴标签可点击跳转 */
+.rt-axis span { cursor: pointer; }
+.rt-axis span:hover { color: var(--cinnabar); }

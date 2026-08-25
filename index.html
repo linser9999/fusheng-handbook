@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>浮生 · 手账</title>
+  <!-- 图标：代码生成的灯笼 emoji，不加载任何外部图片资源 -->
+  <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='25' font-size='24'>🏮</text></svg>" />
+  <link rel="stylesheet" href="main.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════════
+       启动揭幕（两幕）：
+       第一幕 · 粒子成伞：644 枚黛蓝粒子自屏幕边缘飞入，汇聚成一柄
+         俯视油纸伞（十二段裙边 + 伞骨 + 伞面 + 伞顶），维持 0.7 秒后散开；
+       第二幕 · 照片铺满：随机照片 1.25 秒内自极小放大直至占满全屏；无照片时荷叶整叶完整居中放大。
+       照片来源 photos/manifest.json（文件名清单），每次启动随机取一张；
+       无照片时以荷叶占位。第五步由 Tauri 改为读取用户指定照片夹。
+       ══════════════════════════════════════════════════════════ -->
+  <div class="splash is-off" id="splash">
+    <!-- 许仙·小白立绘剪影（淡影版；背景装饰，垫在粒子与照片之下；左女右男） -->
+    <img class="chara-bg left" src="assets/chara-bai-soft.webp" alt="" aria-hidden="true" />
+    <img class="chara-bg right" src="assets/chara-xu-soft.webp" alt="" aria-hidden="true" />
+    <!-- 第一幕粒子画布 -->
+    <canvas id="splash-canvas"></canvas>
+    <!-- 第二幕照片容器（第一幕期间隐藏） -->
+    <div class="splash-photo-box" id="splash-photo-box">
+      <!-- 荷叶占位：svg viewBox 与符号 viewBox 完全一致（内容框 0 0 120 136，包住全部
+           叶缘+投影并留余量）——取景框=内容框，任何窗口尺寸 meet 都只会整体缩放留边，绝不裁切 -->
+      <svg class="splash-photo-leaf" viewBox="0 0 120 136" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <use href="#ico-leaf" />
+      </svg>
+      <img id="splash-photo-img" alt="" hidden />
+    </div>
+    <!-- 底部题字，成伞后隐去 -->
+    <div class="splash-title">
+      <h1>浮生手账</h1>
+      <p>浮生若梦 · 为欢几何</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       全局特效层：水墨涟漪 / 花瓣雨（第四步触发涟漪，第二步触发骤雨）
+       ══════════════════════════════════════════════════════════ -->
+  <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SVG 元件库（整站共享的渐变与图形，全部代码绘制，零外部图片）
+       ══════════════════════════════════════════════════════════ -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <!-- 荷花花瓣：粉白渐变（瓣根浅、瓣尖深） -->
+      <linearGradient id="gPetal" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#fbe4ec" />
+        <stop offset="0.55" stop-color="#f2aec0" />
+        <stop offset="1" stop-color="#d9708c" />
+      </linearGradient>
+      <!-- ══ 荷叶体系（2026-08-14 重绘去「贴纸感」）：绒面五阶渐变 + 叶心凹 + 密叶脉
+            （凹槽双色）+ 叶肉颗粒 + 方向性明暗缘 + 卷边露叶背 + 水珠 + 柔投影 ══ -->
+      <!-- 叶面主渐变：黄绿叶心受光 → 鲜绿 → 深黛青缘（明度差造空间感） -->
+      <radialGradient id="gLeaf" cx="0.42" cy="0.40" r="0.92">
+        <stop offset="0" stop-color="#cfe3a8" />
+        <stop offset="0.3" stop-color="#a3c98b" />
+        <stop offset="0.55" stop-color="#7cab70" />
+        <stop offset="0.78" stop-color="#568e5d" />
+        <stop offset="1" stop-color="#3e7050" />
+      </radialGradient>
+      <!-- 缎面反光（左上主光，柔白晕） -->
+      <radialGradient id="gLeafSheen" cx="0.36" cy="0.28" r="0.8">
+        <stop offset="0" stop-color="rgba(255,255,240,0.38)" />
+        <stop offset="0.6" stop-color="rgba(255,255,240,0.12)" />
+        <stop offset="1" stop-color="rgba(255,255,240,0)" />
+      </radialGradient>
+      <!-- 叶心凹陷：聚光不到的暗晕（碗心最低处，明暗对比是立体感的根） -->
+      <radialGradient id="gLeafDip">
+        <stop offset="0" stop-color="rgba(36,66,48,0.38)" />
+        <stop offset="0.5" stop-color="rgba(36,66,48,0.15)" />
+        <stop offset="1" stop-color="rgba(36,66,48,0)" />
+      </radialGradient>
+      <!-- 卷起叶缘露出的叶背（灰白绿，与叶面拉开明度） -->
+      <linearGradient id="gLeafUnder" x1="0" y1="0" x2="0.6" y2="1">
+        <stop offset="0" stop-color="#e9f3d8" />
+        <stop offset="1" stop-color="#c2d8a8" />
+      </linearGradient>
+      <!-- 水珠：上亮下透绿 -->
+      <radialGradient id="gBead" cx="0.35" cy="0.3" r="0.9">
+        <stop offset="0" stop-color="#f4fcf7" />
+        <stop offset="0.4" stop-color="#cfe8da" />
+        <stop offset="0.75" stop-color="#8fbea3" />
+        <stop offset="1" stop-color="#5e8f70" />
+      </radialGradient>
+      <!-- 荷叶轮廓母版（缺口开向左侧、边缘十道波浪起伏；勿加 fill，交由 use 上色） -->
+      <path id="leafShape" d="M60,74 Q33,42 31.3,33 Q35.3,27 43.9,29.8 Q56.1,20.3 69,22.8 Q81.7,25.8 90.2,38 Q105,43.6 109.8,55.9 Q112.1,69.7 106.3,84 Q108.4,98.7 101.4,108.7 Q91,116.2 75.7,117.2 Q63.6,126.7 50.8,126.2 Q38.7,121.4 29.8,109.3 Q15.8,102 10.2,89.3 Q8,77.8 13.7,65.6 Q11.3,58.4 14.7,52.9 Q31,62 60,74 Z" />
+      <!-- 叶脉母版（弯笔非直线；尖端统一向一侧弯曲——涡旋感暗示叶碗，符号内按角度旋转复用） -->
+      <path id="leafVeinMain" d="M60,74 C61,61 63.5,49 68.5,39 C70.2,36 71.4,34.6 72.6,33.9" fill="none" />
+      <path id="leafVeinSec" d="M60,74 C61.3,66.5 61.5,59 60.5,52.5 C60.2,51 60.1,50.3 60.2,49.8" fill="none" />
+      <path id="leafVeinTert" d="M60,74 C60.9,67.5 60.6,61 59.7,56 C59.5,55 59.4,54.6 59.5,54.4" fill="none" />
+      <!-- 碗壁渐变：叶边高起的内壁（上缘受光亮、下缘落影暗） -->
+      <linearGradient id="gLeafWall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="rgba(240,252,230,0.42)" />
+        <stop offset="0.5" stop-color="rgba(52,92,64,0.16)" />
+        <stop offset="1" stop-color="rgba(24,52,36,0.45)" />
+      </linearGradient>
+      <!-- 碗壁环带遮罩：只露出叶缘内侧一圈 -->
+      <mask id="mLeafWall">
+        <use href="#leafShape" fill="#fff" />
+        <use href="#leafShape" fill="#000" transform="translate(60,74) scale(0.84) translate(-60,-74)" />
+      </mask>
+      <!-- 叶肉颗粒（细点消弭塑料感） -->
+      <pattern id="pLeafDot" width="36" height="36" patternUnits="userSpaceOnUse">
+        <circle cx="6" cy="9" r="0.55" fill="rgba(45,82,58,0.20)" />
+        <circle cx="18" cy="4" r="0.4" fill="rgba(45,82,58,0.16)" />
+        <circle cx="30" cy="12" r="0.6" fill="rgba(45,82,58,0.14)" />
+        <circle cx="10" cy="20" r="0.45" fill="rgba(45,82,58,0.18)" />
+        <circle cx="24" cy="22" r="0.7" fill="rgba(45,82,58,0.12)" />
+        <circle cx="5" cy="30" r="0.5" fill="rgba(45,82,58,0.15)" />
+        <circle cx="20" cy="32" r="0.4" fill="rgba(45,82,58,0.20)" />
+        <circle cx="32" cy="28" r="0.5" fill="rgba(45,82,58,0.13)" />
+      </pattern>
+      <!-- 柔投影（荷叶离纸的厚度） -->
+      <filter id="fSoft" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="1.4" />
+      </filter>
+      <!-- ══ 油纸伞体系（2026-08-14 立体化：白蛇·浮生小白断桥之伞——俯视 16 折白纸伞，
+           浅碗立体靠：光源偏移渐变 + 涡旋伞骨 + 碗壁环带 + 方向性描边） ══ -->
+      <!-- 伞面：象牙白油纸（光源左上偏移——高光偏心、右下渐沉，浅碗鼓起感） -->
+      <radialGradient id="gCanopy" cx="0.36" cy="0.32" r="1.0">
+        <stop offset="0" stop-color="#ffffff" />
+        <stop offset="0.16" stop-color="#faf3e0" />
+        <stop offset="0.36" stop-color="#ecdfbf" />
+        <stop offset="0.58" stop-color="#d6c496" />
+        <stop offset="0.78" stop-color="#bba76f" />
+        <stop offset="0.92" stop-color="#a08652" />
+        <stop offset="1" stop-color="#937a49" />
+      </radialGradient>
+      <!-- 伞顶木帽：深木色小圆帽 -->
+      <radialGradient id="gUmbrellaCap" cx="0.38" cy="0.32" r="0.95">
+        <stop offset="0" stop-color="#b07f4a" />
+        <stop offset="0.55" stop-color="#8a5f34" />
+        <stop offset="1" stop-color="#5c3e1e" />
+      </radialGradient>
+      <!-- 碗壁渐变：伞沿折向下的壁面（上缘受光亮、下缘落影暗，明暗差放大） -->
+      <linearGradient id="gUmbrellaWall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="rgba(255,252,240,0.65)" />
+        <stop offset="0.5" stop-color="rgba(122,98,62,0.18)" />
+        <stop offset="1" stop-color="rgba(56,40,18,0.52)" />
+      </linearGradient>
+      <!-- 碗壁环带遮罩：只露出伞缘内侧一圈 -->
+      <mask id="mUmbrellaWall">
+        <use href="#umbrellaShape" fill="#fff" />
+        <use href="#umbrellaShape" fill="#000" transform="translate(60,60) scale(0.86) translate(-60,-60)" />
+      </mask>
+      <!-- 高光亮斑（左上受光面最亮的一点，球形渲染） -->
+      <radialGradient id="gSpecular">
+        <stop offset="0" stop-color="rgba(255,255,255,0.95)" />
+        <stop offset="0.6" stop-color="rgba(255,255,250,0.35)" />
+        <stop offset="1" stop-color="rgba(255,255,250,0)" />
+      </radialGradient>
+      <!-- 背光暗面（右下的碗影，柔化渐隐） -->
+      <radialGradient id="gShade">
+        <stop offset="0" stop-color="rgba(84,60,30,0.40)" />
+        <stop offset="0.55" stop-color="rgba(84,60,30,0.22)" />
+        <stop offset="1" stop-color="rgba(84,60,30,0)" />
+      </radialGradient>
+      <!-- 伞面轮廓母版（16 折内凹裙边；勿加 fill，交由 use 上色） -->
+      <path id="umbrellaShape" d="M114,60 Q103.16,68.58 109.89,80.66 Q96.59,84.44 98.18,98.18 Q84.44,96.59 80.66,109.89 Q68.58,103.16 60,114 Q51.42,103.16 39.34,109.89 Q35.56,96.59 21.82,98.18 Q23.41,84.44 10.11,80.66 Q16.84,68.58 6,60 Q16.84,51.42 10.11,39.34 Q23.41,35.56 21.82,21.82 Q35.56,23.41 39.34,10.11 Q51.42,16.84 60,6 Q68.58,16.84 80.66,10.11 Q84.44,23.41 98.18,21.82 Q96.59,35.56 109.89,39.34 Q103.16,51.42 114,60 Z" />
+      <!-- 伞骨 / 骨尖 / 褶裥母版（符号内按角度旋转复用；勿加 fill，交由 use 上色。
+           伞骨为涡旋弯笔：尖端统一向一侧弯曲，旋转复用成同心旋涡，贴碗面弧度） -->
+      <path id="umbrellaRib" d="M60,58 C60.4,46 61.4,34 63,20 C63.6,16 64.3,11.6 65,8.4" fill="none" />
+      <path id="umbrellaRibSec" d="M60,52 C60.3,42.5 60.8,32.5 61.8,22 C62.2,19 62.6,17.4 62.9,16.4" fill="none" />
+      <path id="umbrellaTip" d="M60,5 L60,1.2" fill="none" />
+      <path id="umbrellaWedge" d="M60,60 L114,60 Q103.16,68.58 109.89,80.66 Z" />
+      <!-- 朱砂印泥（勾选完成时的墨点） -->
+      <radialGradient id="gInkDot" cx="0.4" cy="0.35" r="0.95">
+        <stop offset="0" stop-color="#d45a45" />
+        <stop offset="0.6" stop-color="#b23c2c" />
+        <stop offset="1" stop-color="rgba(178,60,44,0)" />
+      </radialGradient>
+      <!-- 印章底色：朱砂深浅 -->
+      <linearGradient id="gSeal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d4573f" />
+        <stop offset="1" stop-color="#a93426" />
+      </linearGradient>
+      <!-- 水墨进度环：胭脂粉 → 朱砂 -->
+      <linearGradient id="gRing" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#e593a7" />
+        <stop offset="1" stop-color="#c0392b" />
+      </linearGradient>
+      <!-- 印章粗糙边缘：噪点位移，模拟印泥渗化的毛边 -->
+      <filter id="fSealRough" x="-12%" y="-12%" width="124%" height="124%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.12" numOctaves="2" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3" />
+      </filter>
+      <!-- 毛笔晕染：笔划边缘轻微渗化 -->
+      <filter id="fInkRough" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" />
+      </filter>
+
+      <!-- ── 荷叶（叶碗：中间低、叶边高）：波浪缘 + 缺口向心 + 涡旋叶脉（凹槽双色）
+            + 碗壁环带 + 叶心凹 + 叶肉颗粒 + 明暗缘 + 卷边露叶背 + 三枚水珠 + 柔投影 ── -->
+      <symbol id="ico-leaf" viewBox="0 0 120 136">
+        <!-- 投影：向右下偏移并柔化，叶身浮于纸面 -->
+        <use href="#leafShape" transform="translate(2,3.5)" fill="rgba(28,56,40,0.28)" filter="url(#fSoft)" />
+        <!-- 叶面绒底 + 叶肉颗粒 -->
+        <use href="#leafShape" fill="url(#gLeaf)" opacity="0.97" />
+        <use href="#leafShape" fill="url(#pLeafDot)" opacity="0.6" />
+        <!-- 叶心凹陷 + 叶脐（带下缘反光） -->
+        <circle cx="60" cy="74" r="20" fill="url(#gLeafDip)" />
+        <circle cx="60" cy="74" r="3" fill="#2e5240" />
+        <path d="M58.2,75.4 A2.9,2.9 0 0 0 61.8,75.4" fill="none" stroke="rgba(240,250,235,0.6)" stroke-width="1" />
+        <!-- 密叶脉：主 11 / 次 11 / 微 23 条，自叶脐辐射（缺口处留白） -->
+        <g fill="none" stroke-linecap="round">
+          <g stroke="rgba(40,82,56,0.38)" stroke-width="1.5">
+            <use href="#leafVeinMain" transform="rotate(0 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(30 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(60 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(90 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(120 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(150 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(180 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(210 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(240 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(270 60 74)" />
+            <use href="#leafVeinMain" transform="rotate(330 60 74)" />
+          </g>
+          <g stroke="rgba(40,82,56,0.28)" stroke-width="1.1">
+            <use href="#leafVeinSec" transform="rotate(15 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(45 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(75 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(105 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(135 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(165 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(195 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(225 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(255 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(285 60 74)" />
+            <use href="#leafVeinSec" transform="rotate(345 60 74)" />
+          </g>
+          <g stroke="rgba(40,82,56,0.22)" stroke-width="0.7">
+            <use href="#leafVeinTert" transform="rotate(7.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(22.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(37.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(52.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(67.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(82.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(97.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(112.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(127.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(142.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(157.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(172.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(187.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(202.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(217.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(232.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(247.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(262.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(277.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(292.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(307.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(337.5 60 74)" />
+            <use href="#leafVeinTert" transform="rotate(352.5 60 74)" />
+          </g>
+          <!-- 亮脊：同脉向受光侧偏一线，凹槽立体感 -->
+          <g stroke="rgba(232,250,226,0.45)" stroke-width="0.8">
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(0 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(30 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(60 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(90 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(120 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(150 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(180 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(210 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(240 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(270 60 74)" />
+            <use href="#leafVeinMain" transform="translate(-0.5,-0.6) rotate(330 60 74)" />
+          </g>
+          <g stroke="rgba(232,250,226,0.30)" stroke-width="0.55">
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(15 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(45 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(75 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(105 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(135 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(165 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(195 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(225 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(255 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(285 60 74)" />
+            <use href="#leafVeinSec" transform="translate(-0.5,-0.6) rotate(345 60 74)" />
+          </g>
+        </g>
+        <!-- 叶边高起：碗壁环带（遮罩只露叶缘内侧一圈；上缘受光、下缘落影，
+             叶脉尖端没入壁下——中间低、叶边高的碗状深度全靠它） -->
+        <use href="#leafShape" fill="url(#gLeafWall)" mask="url(#mLeafWall)" />
+        <!-- 缎面反光：左上主光晕 + 顶部天光冷调 + 高光点 -->
+        <ellipse cx="52" cy="46" rx="34" ry="21" fill="url(#gLeafSheen)" transform="rotate(-22 52 46)" />
+        <path d="M43.9,29.8 Q56.1,20.3 69,22.8 Q81.7,25.8 90.2,38" fill="none" stroke="rgba(214,236,255,0.20)" stroke-width="5" stroke-linecap="round" />
+        <ellipse cx="63" cy="52" rx="8" ry="5.5" fill="rgba(255,255,245,0.18)" transform="rotate(-18 63 52)" />
+        <!-- 右缘卷起：上翻叶缘露出灰绿叶背 + 折痕明暗 -->
+        <path d="M109.8,55.9 Q112.1,69.7 106.3,84 Q99.5,71 103.5,60.5 Z" fill="url(#gLeafUnder)" opacity="0.95" />
+        <path d="M103.5,60.5 Q99.5,71 106.3,84" fill="none" stroke="rgba(70,100,70,0.35)" stroke-width="1.1" />
+        <path d="M103.5,60.5 Q99.5,71 106.3,84" fill="none" stroke="rgba(240,250,232,0.5)" stroke-width="0.7" transform="translate(-0.6,-0.6)" />
+        <path d="M109.8,55.9 Q112.1,69.7 106.3,84" fill="none" stroke="rgba(35,68,48,0.3)" stroke-width="1" />
+        <!-- 边缘受光：向光缘亮、背光缘沉（方向性光照，避免匀描边发平） -->
+        <path d="M43.9,29.8 Q56.1,20.3 69,22.8 Q81.7,25.8 90.2,38 Q105,43.6 109.8,55.9 Q112.1,69.7 106.3,84" fill="none" stroke="rgba(235,250,228,0.30)" stroke-width="4" stroke-linecap="round" />
+        <path d="M106.3,84 Q108.4,98.7 101.4,108.7 Q91,116.2 75.7,117.2 Q63.6,126.7 50.8,126.2 Q38.7,121.4 29.8,109.3 Q15.8,102 10.2,89.3 Q8,77.8 13.7,65.6" fill="none" stroke="rgba(32,64,44,0.32)" stroke-width="5" stroke-linecap="round" />
+        <!-- 内缘亮圈（整圈细勾，叶缘反光） -->
+        <use href="#leafShape" fill="none" stroke="rgba(255,250,230,0.25)" stroke-width="1.1" transform="translate(60,74) scale(0.955) translate(-60,-74)" />
+        <!-- 缺口唇边：上唇受光、下唇落影 -->
+        <path d="M60,74 Q33,42 31.3,33" fill="none" stroke="rgba(255,250,230,0.45)" stroke-width="1.4" stroke-linecap="round" />
+        <path d="M60,74 Q31,62 14.7,52.9" fill="none" stroke="rgba(35,70,48,0.35)" stroke-width="1.4" stroke-linecap="round" />
+        <!-- 水珠 ×3：珠下暗影 + 珠体 + 左上高光 + 右下透光点 -->
+        <ellipse cx="73.2" cy="62.6" rx="5.2" ry="2.3" fill="rgba(38,70,50,0.35)" />
+        <circle cx="73" cy="60" r="4" fill="url(#gBead)" />
+        <ellipse cx="71.4" cy="58.4" rx="1.5" ry="1.1" fill="rgba(255,255,255,0.92)" transform="rotate(-24 71.4 58.4)" />
+        <circle cx="74" cy="61.4" r="0.7" fill="rgba(235,255,242,0.85)" />
+        <ellipse cx="88.3" cy="98.6" rx="3.6" ry="1.6" fill="rgba(38,70,50,0.32)" />
+        <circle cx="88" cy="96" r="2.9" fill="url(#gBead)" />
+        <ellipse cx="86.9" cy="94.9" rx="1.1" ry="0.8" fill="rgba(255,255,255,0.9)" />
+        <circle cx="88.7" cy="97" r="0.5" fill="rgba(235,255,242,0.8)" />
+        <ellipse cx="46.2" cy="91.8" rx="2.9" ry="1.3" fill="rgba(38,70,50,0.3)" />
+        <circle cx="46" cy="90" r="2.3" fill="url(#gBead)" />
+        <circle cx="45.2" cy="89.2" r="0.7" fill="rgba(255,255,255,0.9)" />
+      </symbol>
+
+      <!-- ── 单片花瓣（飘落专用，荷叶不参与坠落） ── -->
+      <symbol id="ico-petal" viewBox="0 0 40 64">
+        <path fill="url(#gPetal)" d="M20,60 C8,48 7,24 20,4 C33,24 32,48 20,60 Z" />
+        <path fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1"
+          d="M20,56 C20,42 19,24 20,10" />
+      </symbol>
+
+      <!-- ── 油纸伞（白蛇·浮生小白断桥之伞·首版回归）：俯视 16 折白纸伞面 + 褶裥明暗
+            + 竹骨透影 + 伞檐缠线 + 骨尖 + 淡墨断桥题绘 + 木伞顶 + 柔投影 ── -->
+      <symbol id="ico-umbrella" viewBox="0 0 120 124">
+        <!-- 投影：向右下偏移柔化，伞浮于纸面 -->
+        <use href="#umbrellaShape" transform="translate(2,3.5)" fill="rgba(80,66,44,0.25)" filter="url(#fSoft)" />
+        <!-- 十六枚伞骨尖：竹篾伸出纸缘（受光侧亮、背光侧暗，随伞体明暗） -->
+        <g stroke="#8a6c44" stroke-width="2.2" stroke-linecap="round">
+          <use href="#umbrellaTip" transform="rotate(0 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(22.5 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(45 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(67.5 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(90 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(292.5 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(315 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(337.5 60 60)" />
+        </g>
+        <g stroke="#4e3820" stroke-width="2.2" stroke-linecap="round">
+          <use href="#umbrellaTip" transform="rotate(112.5 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(135 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(157.5 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(180 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(202.5 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(225 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(247.5 60 60)" />
+          <use href="#umbrellaTip" transform="rotate(270 60 60)" />
+        </g>
+        <!-- 伞面：象牙白油纸 -->
+        <use href="#umbrellaShape" fill="url(#gCanopy)" opacity="0.97" />
+        <!-- 褶裥：隔折暗面（8 折），撑起伞折立体 -->
+        <g fill="rgba(96,78,54,0.13)">
+          <use href="#umbrellaWedge" transform="rotate(0 60 60)" />
+          <use href="#umbrellaWedge" transform="rotate(45 60 60)" />
+          <use href="#umbrellaWedge" transform="rotate(90 60 60)" />
+          <use href="#umbrellaWedge" transform="rotate(135 60 60)" />
+          <use href="#umbrellaWedge" transform="rotate(180 60 60)" />
+          <use href="#umbrellaWedge" transform="rotate(225 60 60)" />
+          <use href="#umbrellaWedge" transform="rotate(270 60 60)" />
+          <use href="#umbrellaWedge" transform="rotate(315 60 60)" />
+        </g>
+        <!-- 淡墨断桥：伞面一角的初见小景（桥 + 柳 + 双飞鸟 + 三潭石塔，取「三潭印月」） -->
+        <g fill="none" stroke-linecap="round" opacity="0.9">
+          <path d="M69,84 Q78,76 87,84" stroke="rgba(74,62,46,0.22)" stroke-width="1.4" />
+          <path d="M70,85 Q72,88 71.5,92" stroke="rgba(88,76,56,0.20)" stroke-width="1" />
+          <path d="M87,85 Q85,88 85.5,92" stroke="rgba(88,76,56,0.20)" stroke-width="1" />
+          <path d="M93,72 Q91,76 93,79 M93,79 Q95,82 93.5,85" stroke="rgba(88,76,56,0.18)" stroke-width="0.9" />
+          <path d="M97,66 Q99,64.5 101,66" stroke="rgba(74,62,46,0.20)" stroke-width="0.9" />
+          <path d="M102,70 Q104,68.5 106,70" stroke="rgba(74,62,46,0.16)" stroke-width="0.8" />
+          <path d="M94,86 L94,82.5 M93.3,86 L94.7,86 M93.6,84.6 L94.4,84.6" stroke="rgba(74,62,46,0.20)" stroke-width="0.8" />
+          <path d="M97.6,85.2 L97.6,82 M97,85.2 L98.2,85.2" stroke="rgba(74,62,46,0.18)" stroke-width="0.8" />
+          <path d="M101,84.6 L101,81.8 M100.4,84.6 L101.6,84.6" stroke="rgba(74,62,46,0.16)" stroke-width="0.8" />
+        </g>
+        <!-- 竹骨透影：主骨 16 道 + 副骨 16 道（纸下竹棱），亮脊贴暗骨 -->
+        <g fill="none" stroke-linecap="round">
+          <g stroke="rgba(112,88,56,0.30)" stroke-width="1.1">
+            <use href="#umbrellaRib" transform="rotate(0 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(22.5 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(45 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(67.5 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(90 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(112.5 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(135 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(157.5 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(180 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(202.5 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(225 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(247.5 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(270 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(292.5 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(315 60 60)" />
+            <use href="#umbrellaRib" transform="rotate(337.5 60 60)" />
+          </g>
+          <g stroke="rgba(112,88,56,0.15)" stroke-width="0.6">
+            <use href="#umbrellaRibSec" transform="rotate(11.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(33.75 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(56.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(78.75 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(101.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(123.75 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(146.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(168.75 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(191.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(213.75 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(236.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(258.75 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(281.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(303.75 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(326.25 60 60)" />
+            <use href="#umbrellaRibSec" transform="rotate(348.75 60 60)" />
+          </g>
+          <!-- 亮脊分侧：受光半圈亮脊明、背光半圈仅余微光（随伞体明暗） -->
+          <g stroke="rgba(255,255,250,0.65)" stroke-width="0.7">
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(0 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(22.5 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(45 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(67.5 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(90 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(292.5 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(315 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(337.5 60 60)" />
+          </g>
+          <g stroke="rgba(255,255,250,0.22)" stroke-width="0.7">
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(112.5 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(135 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(157.5 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(180 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(202.5 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(225 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(247.5 60 60)" />
+            <use href="#umbrellaRib" transform="translate(-0.4,-0.4) rotate(270 60 60)" />
+          </g>
+        </g>
+        <!-- 碗壁环带：伞沿折向下的壁面（遮罩只露边缘一圈；上缘受光、下缘落影，
+             伞面如浅碗般鼓起——立体感的根，叶碗同款技法） -->
+        <use href="#umbrellaShape" fill="url(#gUmbrellaWall)" mask="url(#mUmbrellaWall)" />
+        <!-- 背光暗面：右下的一团碗影（柔化渐隐）+ 暗侧边缘的一线回光 -->
+        <ellipse cx="78" cy="84" rx="42" ry="36" fill="url(#gShade)" />
+        <path d="M6,60 Q16.84,68.58 10.11,80.66 Q23.41,84.44 21.82,98.18 Q35.56,96.59 39.34,109.89 Q51.42,103.16 60,114"
+          fill="none" stroke="rgba(255,250,235,0.30)" stroke-width="1.5" stroke-linecap="round" />
+        <!-- 伞檐：受光缘亮、背光缘沉（方向性光照，不匀描边），内圈缠线针脚 -->
+        <path d="M60,6 Q68.58,16.84 80.66,10.11 Q84.44,23.41 98.18,21.82 Q96.59,35.56 109.89,39.34 Q103.16,51.42 114,60"
+          fill="none" stroke="rgba(255,252,240,0.55)" stroke-width="3.5" stroke-linecap="round" />
+        <path d="M114,60 Q103.16,68.58 109.89,80.66 Q96.59,84.44 98.18,98.18 Q84.44,96.59 80.66,109.89 Q68.58,103.16 60,114 Q51.42,103.16 39.34,109.89 Q35.56,96.59 21.82,98.18 Q23.41,84.44 10.11,80.66 Q16.84,68.58 6,60"
+          fill="none" stroke="rgba(74,56,32,0.50)" stroke-width="4" stroke-linecap="round" />
+        <use href="#umbrellaShape" fill="none" stroke="rgba(112,86,50,0.30)" stroke-width="1" stroke-dasharray="2.2 3.4"
+          transform="translate(60,60) scale(0.93) translate(-60,-60)" />
+        <!-- 伞面反光：左上柔光 + 顶缘亮线（油纸的缎光） -->
+        <ellipse cx="44" cy="42" rx="28" ry="20" fill="url(#gLeafSheen)" transform="rotate(-24 44 42)" />
+        <!-- 高光亮斑：受光面最亮的一点（球形渲染的收尾） -->
+        <ellipse cx="45" cy="40" rx="11" ry="7.5" fill="url(#gSpecular)" transform="rotate(-24 45 40)" />
+        <path d="M39.34,10.11 Q51.42,16.84 60,6 Q68.58,16.84 80.66,10.11 Q84.44,23.41 98.18,21.82" fill="none"
+          stroke="rgba(255,255,250,0.55)" stroke-width="3" stroke-linecap="round" />
+        <!-- 木伞顶：伞顶落影（右下一抹柔影）+ 底影 + 木帽 + 包边环 + 顶珠 -->
+        <ellipse cx="61.8" cy="61.8" rx="6.2" ry="5" fill="rgba(66,48,26,0.22)" filter="url(#fSoft)" />
+        <circle cx="60" cy="60" r="7.6" fill="rgba(96,76,50,0.16)" />
+        <circle cx="60" cy="60" r="5.4" fill="url(#gUmbrellaCap)" />
+        <path d="M56.8,56.8 A4.3,4.3 0 0 1 63,57" fill="none" stroke="rgba(255,240,215,0.5)" stroke-width="1" />
+        <circle cx="60" cy="60" r="4.6" fill="none" stroke="rgba(58,40,20,0.30)" stroke-width="0.6" />
+        <circle cx="60" cy="60" r="3.4" fill="none" stroke="rgba(58,40,20,0.45)" stroke-width="0.7" />
+        <circle cx="60" cy="60" r="1.4" fill="#4a3318" />
+        <circle cx="59.5" cy="59.5" r="0.5" fill="rgba(255,240,215,0.55)" />
+      </symbol>
+
+      <!-- ── 卷轴（「查看历史」入口图标） ── -->
+      <symbol id="ico-scroll" viewBox="0 0 24 24">
+        <path fill="#f2e9d3" stroke="#6e675a" stroke-width="1.3" d="M3.8,6.8 H20.2 V17.2 H3.8 Z" />
+        <rect x="1.6" y="4.9" width="3.8" height="14.2" rx="1.9" fill="#cdb47f" stroke="#6e675a" stroke-width="1.1" />
+        <rect x="18.6" y="4.9" width="3.8" height="14.2" rx="1.9" fill="#cdb47f" stroke="#6e675a" stroke-width="1.1" />
+        <rect x="10.6" y="10" width="2.8" height="2.8" rx="0.7" fill="#c13f2f" />
+      </symbol>
+      <!-- ── 烛火（「制定明天的计划」入口图标） ── -->
+      <symbol id="ico-candle" viewBox="0 0 24 24">
+        <path fill="#e8935a" d="M12,2.8 C14.4,6.1 16.3,8.5 16.3,11.3 A4.3,4.3 0 0 1 7.7,11.3 C7.7,8.5 9.6,6.1 12,2.8 Z" />
+        <path fill="#f6c56e" d="M12,7.6 C13.1,9.2 13.8,10.3 13.8,11.5 A1.8,1.8 0 0 1 10.2,11.5 C10.2,10.3 10.9,9.2 12,7.6 Z" />
+        <rect x="8.6" y="14.6" width="6.8" height="7.2" rx="1.5" fill="#ece4d0" stroke="#6e675a" stroke-width="1.1" />
+        <path fill="#ece4d0" stroke="#6e675a" stroke-width="0.9" d="M9.2,14.8 Q9,15.8 8.2,16.3" />
+      </symbol>
+
+      <!-- ── 如意角花（漏窗四角雕饰） ── -->
+      <symbol id="ico-flourish" viewBox="0 0 60 60">
+        <path d="M6,54 Q6,20 26,6 Q38,-2 54,4" fill="none" stroke="rgba(57,52,44,0.5)" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M12,54 Q12,26 28,14 Q36,8 48,10" fill="none" stroke="rgba(57,52,44,0.32)" stroke-width="1.3" stroke-linecap="round" />
+        <circle cx="54" cy="8" r="2.6" fill="rgba(201,92,116,0.65)" />
+      </symbol>
+      <!-- ── 栖蝶（宝钗扑蝶） ── -->
+      <symbol id="ico-butterfly" viewBox="0 0 60 40">
+        <g stroke="rgba(61,90,118,0.75)" stroke-width="1.5" fill="rgba(150,180,205,0.18)" stroke-linecap="round">
+          <path d="M30,22 Q16,6 8,14 Q14,22 22,26 Q14,30 8,36 Q16,44 30,28" />
+          <path d="M30,22 Q44,6 52,14 Q46,22 38,26 Q46,30 52,36 Q44,44 30,28" />
+        </g>
+        <path d="M30,16 L28.5,28 L31.5,28 Z" fill="rgba(57,52,44,0.6)" />
+        <path d="M26,14 q-4,-3 -7,-2 M34,14 q4,-3 7,-2" stroke="rgba(57,52,44,0.5)" stroke-width="1" fill="none" />
+      </symbol>
+      <!-- ── 飞鸟（远山天空，三点） ── -->
+      <symbol id="ico-birds" viewBox="0 0 160 70">
+        <path d="M12,24 Q24,12 36,24 M24,17 Q24,28 24,24" stroke="rgba(57,52,44,0.5)" stroke-width="1.8" fill="none" stroke-linecap="round" />
+        <path d="M68,14 Q78,4 88,14 M78,9 Q78,18 78,14" stroke="rgba(57,52,44,0.42)" stroke-width="1.6" fill="none" stroke-linecap="round" />
+        <path d="M128,30 Q136,22 144,30 M136,26 Q136,33 136,30" stroke="rgba(57,52,44,0.35)" stroke-width="1.4" fill="none" stroke-linecap="round" />
+      </symbol>
+      <!-- ── 藤蔓（窗左绿意） ── -->
+      <symbol id="ico-vine" viewBox="0 0 40 260">
+        <path d="M20,6 Q8,60 24,110 Q36,150 14,200 Q4,230 16,256" fill="none" stroke="rgba(95,135,99,0.55)" stroke-width="1.8" stroke-linecap="round" />
+        <g fill="rgba(95,135,99,0.65)">
+          <path d="M16,60 q-9,-4 -12,-12 q10,0 13,8 z" />
+          <path d="M26,120 q10,-2 13,-10 q-9,2 -13,9 z" />
+          <path d="M10,170 q-9,0 -11,8 q9,-1 12,-7 z" />
+          <path d="M22,220 q9,-4 12,-12 q-9,2 -12,10 z" />
+          <path d="M13,90 q-8,-2 -10,-9 q8,1 10,8 z" />
+          <path d="M17,250 q8,-3 11,-10 q-8,2 -11,9 z" />
+        </g>
+      </symbol>
+      <!-- ── 落款印（画作题款） ── -->
+      <symbol id="ico-win-seal" viewBox="0 0 80 110">
+        <g filter="url(#fSealRough)"><rect x="24" y="8" width="32" height="32" rx="3" fill="url(#gSeal)" /></g>
+        <text x="40" y="29" text-anchor="middle" font-size="19" fill="#f8f1df" font-family="KaiTi,STKaiti,楷体,serif">浮</text>
+        <text x="40" y="60" text-anchor="middle" font-size="11" fill="rgba(110,103,90,0.75)" font-family="KaiTi,STKaiti,楷体,serif">浮生手帐</text>
+      </symbol>
+      <!-- ── 垂花枝（红梅探窗） ── -->
+      <symbol id="ico-branch" viewBox="0 0 140 90">
+        <path d="M6,86 Q40,60 66,42 Q90,28 122,10" fill="none" stroke="rgba(90,60,40,0.6)" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M66,42 Q82,34 98,38" fill="none" stroke="rgba(90,60,40,0.5)" stroke-width="1.7" stroke-linecap="round" />
+        <g fill="rgba(201,92,116,0.9)">
+          <g transform="translate(52,52)">
+            <circle cx="0" cy="-4.5" r="3.1" /><circle cx="4.3" cy="-1.4" r="3.1" /><circle cx="2.6" cy="3.6" r="3.1" />
+            <circle cx="-2.6" cy="3.6" r="3.1" /><circle cx="-4.3" cy="-1.4" r="3.1" />
+            <circle cx="0" cy="0" r="1.9" fill="#e8b04c" />
+          </g>
+          <g transform="translate(88,30) scale(0.8)">
+            <circle cx="0" cy="-4.5" r="3.1" /><circle cx="4.3" cy="-1.4" r="3.1" /><circle cx="2.6" cy="3.6" r="3.1" />
+            <circle cx="-2.6" cy="3.6" r="3.1" /><circle cx="-4.3" cy="-1.4" r="3.1" />
+            <circle cx="0" cy="0" r="1.9" fill="#e8b04c" />
+          </g>
+          <g transform="translate(116,12) scale(0.6)">
+            <circle cx="0" cy="-4.5" r="3.1" /><circle cx="4.3" cy="-1.4" r="3.1" /><circle cx="2.6" cy="3.6" r="3.1" />
+            <circle cx="-2.6" cy="3.6" r="3.1" /><circle cx="-4.3" cy="-1.4" r="3.1" />
+            <circle cx="0" cy="0" r="1.9" fill="#e8b04c" />
+          </g>
+        </g>
+        <circle cx="36" cy="66" r="3.2" fill="rgba(201,92,116,0.75)" />
+        <circle cx="98" cy="38" r="2.6" fill="rgba(201,92,116,0.7)" />
+      </symbol>
+      <!-- ── 蜻蜓（荷塘点水） ── -->
+      <symbol id="ico-dragonfly" viewBox="0 0 80 40">
+        <path d="M40,22 L40,11" stroke="rgba(61,90,118,0.75)" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M40,11 q-15,-4 -23,-2 q9,4 23,2 M40,11 q15,-4 23,-2 q-9,4 -23,2"
+          fill="rgba(190,215,232,0.4)" stroke="rgba(61,90,118,0.55)" stroke-width="1.1" />
+        <circle cx="40" cy="8" r="2.8" fill="rgba(57,52,44,0.65)" />
+        <path d="M40,22 q-7,9 -11,14 M40,22 q7,9 11,14" stroke="rgba(61,90,118,0.6)" stroke-width="1.5" fill="none" />
+      </symbol>
+      <!-- ── 风铃（窗顶金铃） ── -->
+      <symbol id="ico-bell" viewBox="0 0 50 110">
+        <path d="M25,4 L25,60" stroke="rgba(217,184,119,0.85)" stroke-width="1.6" />
+        <path d="M14,66 q11,12 22,0 l4,-16 h-30 z" fill="rgba(217,184,119,0.8)" stroke="rgba(150,110,50,0.75)" stroke-width="1.4" />
+        <path d="M18,54 h14" stroke="rgba(150,110,50,0.85)" stroke-width="1.2" />
+        <circle cx="25" cy="78" r="3" fill="rgba(193,63,47,0.85)" />
+        <path d="M25,82 L25,98" stroke="rgba(193,63,47,0.75)" stroke-width="1.2" />
+        <path d="M25,98 q-6,8 -12,12 M25,98 q6,8 12,12" stroke="rgba(193,63,47,0.65)" stroke-width="1.2" fill="none" />
+      </symbol>
+
+      <!-- ══ 西湖七景小画（七日屏风的故事画） ══ -->
+      <symbol id="ico-sight-bridge" viewBox="0 0 60 40">
+        <path d="M6,30 q24,-20 48,0" stroke="rgba(57,52,44,0.55)" stroke-width="2" fill="none" />
+        <path d="M2,34 h56" stroke="rgba(61,90,118,0.35)" stroke-width="1.2" />
+      </symbol>
+      <symbol id="ico-sight-pagoda" viewBox="0 0 60 40">
+        <g fill="rgba(57,52,44,0.55)">
+          <path d="M24,36 h12 l-1,-4 h-10 z" />
+          <path d="M25,30 h10 l-1,-4 h-8 z" />
+          <path d="M26,24 h8 l-1,-4 h-6 z" />
+          <path d="M27,18 h6 l-0.5,-5 h-5 z" />
+          <path d="M28.5,11 h3 l0,-5 h-3 z" />
+        </g>
+      </symbol>
+      <symbol id="ico-sight-willow" viewBox="0 0 60 40">
+        <path d="M30,36 Q30,20 32,8" stroke="rgba(95,135,99,0.6)" stroke-width="1.8" fill="none" />
+        <path d="M32,12 q10,4 14,10 M32,14 q8,5 10,12 M32,16 q-8,4 -10,10 M32,18 q-10,4 -14,12"
+          stroke="rgba(95,135,99,0.5)" stroke-width="1.3" fill="none" />
+      </symbol>
+      <symbol id="ico-sight-lotus" viewBox="0 0 60 40">
+        <path d="M30,26 Q22,20 22,12 Q30,4 38,12 Q38,20 30,26 Z" fill="rgba(201,92,116,0.55)" />
+        <path d="M10,32 q20,-10 40,0 q-20,6 -40,0 z" fill="rgba(95,135,99,0.5)" />
+      </symbol>
+      <symbol id="ico-sight-moon" viewBox="0 0 60 40">
+        <path d="M34,6 a14,14 0 1 0 12,20 a11,11 0 0 1 -12,-20 z" fill="rgba(201,92,116,0.45)" />
+        <path d="M2,30 q14,-4 26,0" stroke="rgba(61,90,118,0.3)" stroke-width="1.2" fill="none" />
+      </symbol>
+      <symbol id="ico-sight-pagodas" viewBox="0 0 60 40">
+        <g fill="rgba(57,52,44,0.5)">
+          <path d="M10,24 h8 l-0.6,-8 h-6.8 z M8,30 h12 l0,-3 h-12 z" />
+          <path d="M26,20 h8 l-0.6,-8 h-6.8 z M24,26 h12 l0,-3 h-12 z" />
+          <path d="M42,24 h8 l-0.6,-8 h-6.8 z M40,30 h12 l0,-3 h-12 z" />
+        </g>
+        <path d="M2,34 h56" stroke="rgba(61,90,118,0.3)" stroke-width="1.2" />
+      </symbol>
+      <symbol id="ico-sight-boat" viewBox="0 0 60 40">
+        <path d="M6,28 q24,8 48,0 q-24,6 -48,0 z" fill="rgba(57,52,44,0.5)" />
+        <path d="M30,28 L30,10 M30,10 L46,26 M30,12 L18,26" stroke="rgba(57,52,44,0.4)" stroke-width="1.2" fill="none" />
+        <path d="M2,34 h56" stroke="rgba(61,90,118,0.3)" stroke-width="1.2" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ══════════════════════════════════════════════════════════
+       四角装饰层：独立 DOM 的荷花与油纸伞（非背景图）
+       ══════════════════════════════════════════════════════════ -->
+  <div class="decor-layer" aria-hidden="true">
+    <!-- 左上：两片荷叶 -->
+    <svg class="decor leaf tl"><use href="#ico-leaf" /></svg>
+    <svg class="decor leaf tl2"><use href="#ico-leaf" /></svg>
+    <!-- 右上：油纸伞 -->
+    <svg class="decor umbrella tr"><use href="#ico-umbrella" /></svg>
+    <!-- 左下：油纸伞 + 荷叶 -->
+    <svg class="decor umbrella bl"><use href="#ico-umbrella" /></svg>
+    <svg class="decor leaf bl2"><use href="#ico-leaf" /></svg>
+    <!-- 右下：荷叶 -->
+    <svg class="decor leaf br"><use href="#ico-leaf" /></svg>
+    <!-- 飘落的两件：两片花瓣（伞已取消下落，不再飘） -->
+    <svg class="decor fall f1"><use href="#ico-petal" /></svg>
+    <svg class="decor fall f3"><use href="#ico-petal" /></svg>
+    <!-- 西湖远山（雷峰塔剪影 + 湖面涟漪），淡墨铺在主舞台底部，为发呆而备 -->
+    <svg class="decor-mountains" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path fill="rgba(110,140,166,0.16)"
+        d="M0,180 Q150,90 320,160 Q450,110 620,170 Q760,100 900,165 Q1050,120 1200,170 L1200,240 L0,240 Z" />
+      <path fill="rgba(61,90,118,0.15)"
+        d="M0,200 Q180,140 400,195 Q560,150 740,198 Q900,150 1080,196 Q1140,180 1200,196 L1200,240 L0,240 Z" />
+      <path fill="rgba(57,52,44,0.11)"
+        d="M0,225 Q200,190 420,222 Q600,195 800,224 Q1000,200 1200,226 L1200,240 L0,240 Z" />
+      <!-- 雷峰塔剪影 -->
+      <g fill="rgba(57,52,44,0.26)">
+        <path d="M549,212 h38 l-2,-7 h-34 z" />
+        <path d="M551,203 h34 l-2,-7 h-30 z" />
+        <path d="M553,194 h30 l-2,-7 h-26 z" />
+        <path d="M555,185 h26 l-2,-7 h-22 z" />
+        <path d="M557,176 h22 l-1,-8 h-20 z" />
+        <path d="M560,166 h16 l0,-12 h-16 z" />
+      </g>
+      <!-- 断桥：小小一座拱桥卧于湖上 -->
+      <path d="M294,226 q27,-18 54,0" stroke="rgba(61,90,118,0.34)" stroke-width="1.8" fill="none" />
+      <path d="M0,232 h1200" stroke="rgba(61,90,118,0.22)" stroke-width="1" />
+      <path d="M180,237 h300" stroke="rgba(61,90,118,0.18)" stroke-width="1" />
+      <path d="M760,239 h260" stroke="rgba(61,90,118,0.18)" stroke-width="1" />
+    </svg>
+    <!-- 一叶扁舟：在湖上缓缓漂移 -->
+    <svg class="decor-boat" viewBox="0 0 80 40" aria-hidden="true">
+      <path d="M4,22 q36,12 72,0 q-36,10 -72,0 z" fill="rgba(57,52,44,0.32)" />
+      <path d="M14,21 q26,-12 52,-2" stroke="rgba(57,52,44,0.38)" stroke-width="1.4" fill="none" />
+      <path d="M40,19 l0,-7" stroke="rgba(57,52,44,0.4)" stroke-width="1.2" />
+    </svg>
+    <!-- 搁笔：一支毛笔闲卧在角落 -->
+    <svg class="decor-brush" viewBox="0 0 160 30" aria-hidden="true">
+      <rect x="4" y="10" width="118" height="8" rx="4" fill="rgba(90,60,30,0.4)" />
+      <path d="M122,10 L156,14 L122,18 Z" fill="rgba(57,52,44,0.42)" />
+      <circle cx="158" cy="15" r="2.2" fill="rgba(57,52,44,0.3)" />
+    </svg>
+    <!-- 缓缓飘过的流云 -->
+    <div class="decor-cloud" aria-hidden="true"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+  <!-- ══════════════════════════════════════════════════════════
+       桌面浮窗 · 浮生今务（网页预览版）
+       纸笺卡片：每日诗句 + 当前任务（今日花签点「今务」选定）+ 计时
+       （暂停/继续/结束）；可拖动、贴边藏、悬停现、点击打开今日页。
+       数据：任务新增 cur（当前任务）与 dur（已计秒数）两字段，周/月/
+       功过格历史均可查到。第五步 Tauri 打包后迁为真正的桌面悬浮窗。
+       ══════════════════════════════════════════════════════════ -->
+  <div class="desk-pet" id="desk-pet" title="浮生今务 · 拖动贴边可藏起，点击开合手帐">
+    <!-- 小白·许仙立绘左右翼（随浮窗一起拖动/贴边，纯装饰不挡交互） -->
+    <img class="pet-chara pet-chara-l" src="assets/chara-bai.webp" alt="" aria-hidden="true" />
+    <img class="pet-chara pet-chara-r" src="assets/chara-xu.webp" alt="" aria-hidden="true" />
+    <div class="pet-card">
+      <div class="pet-head">
+        <span class="pet-seal">今</span>
+        <span class="pet-title">浮生 · 今务</span>
+      </div>
+      <div class="pet-poem" id="pet-poem" title="点击换一句">
+        <p id="pet-poem-l1">浮生若梦</p>
+        <p id="pet-poem-l2">为欢几何</p>
+        <span class="pet-poem-src" id="pet-poem-src">—— 李白 · 春夜宴桃李园序</span>
+      </div>
+      <p class="pet-task is-empty" id="pet-task">今日无事，且听风吟</p>
+      <p class="pet-est" id="pet-est"></p>
+      <div class="pet-timer" id="pet-timer"><b>--:--</b><span>已计</span></div>
+      <div class="pet-ctrl">
+        <button class="pet-btn" id="pet-toggle" disabled>开始</button>
+        <button class="pet-btn" id="pet-finish" disabled>结束</button>
+      </div>
+    </div>
+  </div>
+  <!-- ══════════════════════════════════════════════════════════
+       应用主壳
+       ══════════════════════════════════════════════════════════ -->
+  <div class="app-shell" id="app-shell">
+
+    <!-- ── 左侧边栏 ── -->
+    <aside class="sidebar">
+      <!-- 书脊凸棱（三道金带，如古籍书脊装帧） -->
+      <div class="spine-ribs" aria-hidden="true"><i></i><i></i><i></i></div>
+      <header class="brand">
+        <span class="brand-seal">浮生</span>
+        <h1 class="brand-name">浮生手帐</h1>
+        <p class="brand-sub">浮生若梦 · 为欢几何</p>
+        <!-- 玉扣流苏：自书签坠下 -->
+        <svg class="brand-tassel" viewBox="0 0 40 64" aria-hidden="true">
+          <circle cx="20" cy="7" r="4.2" fill="#7ba07f" stroke="#4a6b4e" stroke-width="1" />
+          <path d="M20,11.5 L20,30" stroke="#b98a3e" stroke-width="1.5" />
+          <circle cx="20" cy="33" r="3.2" fill="#c13f2f" />
+          <g stroke="#d9b877" stroke-width="1" opacity="0.85" fill="none">
+            <path d="M20,37 C14,42 12,50 10,60" />
+            <path d="M20,37 C16,43 16,52 15,63" />
+            <path d="M20,37 C20,44 20,54 20,64" />
+            <path d="M20,37 C24,43 24,52 25,63" />
+            <path d="M20,37 C26,42 28,50 30,60" />
+          </g>
+        </svg>
+      </header>
+
+      <!-- 功能菜单：今日 / 历史 / 谋明日，三枚印章签条 -->
+      <nav class="side-menu" id="side-menu">
+        <!-- 查看今日任务完成情况 -->
+        <button class="feat-item is-active" data-target="day">
+          <span class="feat-label">今日花签</span>
+          <span class="feat-tip">完成情况</span>
+        </button>
+        <!-- 《← 昨日 / 明日 →》预览切换（小彩蛋，第三步接真实日期） -->
+        <div class="date-shuttle">
+          <button class="shuttle-btn" id="shuttle-prev">◀ 昨日</button>
+          <span class="shuttle-today" id="shuttle-label">今 日</span>
+          <button class="shuttle-btn" id="shuttle-next">明日 ▶</button>
+        </div>
+
+        <!-- 周/月入口（常开，不再折叠；「查看历史」标题已移除） -->
+        <div class="menu-subbox is-open" id="history-sub">
+          <button class="feat-chip" data-target="week">
+            <span class="chip-name">七日屏风</span>
+            <span class="chip-tip">八月初八 — 八月十四</span>
+          </button>
+          <button class="feat-chip" data-target="month">
+            <span class="chip-name">国风月历</span>
+            <span class="chip-tip">丙午年 · 八月</span>
+          </button>
+          <button class="feat-chip" data-target="report">
+            <span class="chip-name">功过格</span>
+            <span class="chip-tip">周月总览</span>
+          </button>
+          <button class="feat-chip" data-target="cycle">
+            <span class="chip-name">周期计</span>
+            <span class="chip-tip">定周期计划</span>
+          </button>
+        </div>
+        <!-- 设置入口：数据保存位置 / 照片夹 / 音效夹（打包版可用） -->
+        <button class="feat-item" data-target="settings" title="数据保存位置 · 照片夹 · 音效夹">
+          <span class="feat-label">藏 · 设置</span>
+        </button>
+        <p class="side-tagline">白蛇浮生 · 红楼一梦</p>
+      </nav>
+
+      <!-- 制定明天的计划：底部朱砂签条 -->
+      <button class="stamp-btn" id="plan-tomorrow" title="给明天的自己写一封信">
+        <span class="stamp-main">秉烛 · 谋明日</span>
+        <span class="stamp-sub">制定明天的计划</span>
+      </button>
+      <!-- 通灵宝玉：自诗签移入侧边栏，坠于书脊尾，随栏轻摆 -->
+      <div class="side-jade" aria-hidden="true"><i></i></div>
+    </aside>
+
+    <!-- ── 主舞台 ── -->
+    <main class="stage" id="stage">
+      <!-- 红绸书签：别在书页之间，随风轻摆 -->
+      <div class="book-ribbon" aria-hidden="true"></div>
+
+      <!-- ══ 日视图：今日花签（默认唯一主角） ══ -->
+      <section class="view view-day is-active" data-view-panel="day">
+        <!-- 许仙·小白立绘剪影（淡影版；左女右男，朦胧背景装饰） -->
+        <img class="chara-bg left" src="assets/chara-bai-soft.webp" alt="" aria-hidden="true" />
+        <img class="chara-bg right" src="assets/chara-xu-soft.webp" alt="" aria-hidden="true" />
+        <header class="view-head">
+          <div class="today-title">
+            <h1 class="today-date" id="day-date">八月十四</h1>
+            <p class="today-caption" id="day-caption">丙午年 · 孟秋 · 宜读书听雨</p>
+          </div>
+          <div class="progress-wrap">
+            <div class="ring-box">
+              <svg class="ink-ring" viewBox="0 0 120 120">
+                <!-- 底环：淡墨点画 -->
+                <circle class="ring-track" cx="60" cy="60" r="52" />
+                <!-- 进度：胭脂晕染毛边（周长 2π×52 ≈ 326.7） -->
+                <circle class="ring-progress" id="ring-progress" cx="60" cy="60" r="52"
+                  filter="url(#fInkRough)" stroke="url(#gRing)"
+                  stroke-dasharray="326.7" stroke-dashoffset="130.7"
+                  transform="rotate(-90 60 60)" />
+              </svg>
+              <div class="ring-center">
+                <span class="ring-nums"><b id="done-count">0</b><i>/</i><span id="total-count">0</span></span>
+                <em>今日花签</em>
+              </div>
+            </div>
+            <p class="progress-count">
+              今日已完成 <b class="num num-done" id="done-text">0</b> 项，未完成
+              <b class="num num-todo" id="todo-text">0</b> 项
+            </p>
+            <p class="day-work-total">今日寸阴 <b id="day-work-total-val">0分</b></p>
+          </div>
+        </header>
+
+        <!-- 花签清单（演示数据；第三步由 app.js 读取 data.json 重绘） -->
+        <ul class="task-list" id="task-list"></ul>
+
+        <button class="btn-bamboo add-btn" id="add-task" title="为今天添一枚花签">
+          <span class="add-plus">＋</span> 添花签
+        </button>
+        <p class="empty-hint" id="empty-hint" hidden>
+          今日无事，浮生半日闲
+        </p>
+
+        <!-- 今日小结：宣纸笺 -->
+        <div class="day-summary">
+          <div class="day-summary-head">
+            <span class="day-summary-seal">笺</span>
+            <h3 class="day-summary-title">今日小结</h3>
+            <button class="day-summary-save btn-bamboo" id="day-summary-save">存</button>
+          </div>
+          <textarea class="day-summary-text" id="day-summary-text" maxlength="500"
+            placeholder="记下今日二三事，字句留痕，不负光阴…"></textarea>
+        </div>
+        <!-- 周期计划区块 -->
+        <div class="day-cycle-section" id="day-cycle-section" hidden></div>
+      </section>
+
+      <!-- ══ 周视图：七日屏风 ══ -->
+      <section class="view view-week" data-view-panel="week">
+        <header class="view-head">
+          <div class="today-title">
+            <h1 class="view-title">七日屏风</h1>
+            <p class="today-caption" id="week-caption">八月初八 — 八月十四 · 2026 年</p>
+          </div>
+        </header>
+        <div class="screen-fold" id="week-screen">
+          <div class="fold-deco"></div>
+          <!-- 点击任意一天后，从屏风下方滑出的「手写卷轴」（上滑浮层，不挤压屏风） -->
+        <div class="week-detail" id="week-detail"></div>
+      </section>
+
+      <!-- ══ 月视图：国风日历（苏州漏窗 · 海棠形 + 冰裂纹） ══ -->
+      <section class="view view-month" data-view-panel="month">
+        <header class="view-head">
+          <div class="today-title">
+            <h1 class="view-title" id="month-title">国风月历</h1>
+            <p class="today-caption" id="month-caption">丙午年 · 2026 年 8 月</p>
+          </div>
+          <div class="month-nav">
+            <button class="nav-arrow" id="month-prev" title="上一月">‹</button>
+            <button class="nav-today" id="month-today">回本月</button>
+            <button class="nav-arrow" id="month-next" title="下一月">›</button>
+          </div>
+        </header>
+        <div class="lattice-window" id="lattice-window">
+          <svg class="lattice-svg" preserveAspectRatio="none" viewBox="0 0 320 320" aria-hidden="true">
+            <!-- 外框：海棠形（四边内凹）双勾线 -->
+            <path class="lattice-outer" vector-effect="non-scaling-stroke" fill="none"
+              d="M86,20 Q160,42 234,20 Q272,18 288,54 Q278,160 288,266 Q270,302 234,300
+                 Q160,278 86,300 Q48,302 32,266 Q42,160 32,54 Q50,18 86,20 Z" />
+            <path class="lattice-inner" vector-effect="non-scaling-stroke" fill="none"
+              d="M96.4,37.2 Q160,56.1 223.6,37.2 Q256.3,37.9 270.1,68.8 Q261.5,160 270.1,251.2
+                 Q254.6,282.1 223.6,280.4 Q160,261.5 96.4,280.4 Q65.4,282.1 49.9,251.2
+                 Q58.5,160 49.9,68.8 Q63.7,37.9 96.4,37.2 Z" />
+            <!-- 框带内竹青雾面 -->
+            <path class="lattice-band" fill-rule="evenodd" fill="rgba(95,135,99,0.07)"
+              d="M86,20 Q160,42 234,20 Q272,18 288,54 Q278,160 288,266 Q270,302 234,300
+                 Q160,278 86,300 Q48,302 32,266 Q42,160 32,54 Q50,18 86,20 Z
+                 M96.4,37.2 Q160,56.1 223.6,37.2 Q256.3,37.9 270.1,68.8 Q261.5,160 270.1,251.2
+                 Q254.6,282.1 223.6,280.4 Q160,261.5 96.4,280.4 Q65.4,282.1 49.9,251.2
+                 Q58.5,160 49.9,68.8 Q63.7,37.9 96.4,37.2 Z" />
+            <!-- 冰裂纹：框带内的几笔碎冰线 -->
+            <g class="lattice-cracks" stroke="rgba(57,52,44,0.38)" stroke-width="1.4"
+              fill="none" vector-effect="non-scaling-stroke" stroke-linecap="round">
+              <path d="M40,58 L66,84" />
+              <path d="M280,60 L252,86" />
+              <path d="M36,268 L62,242" />
+              <path d="M284,262 L256,236" />
+              <path d="M20,160 L44,138 L38,110" />
+              <path d="M300,160 L276,182 L282,206" />
+              <path d="M160,14 L160,34 L182,44" />
+              <path d="M160,306 L160,286 L138,276" />
+              <path d="M54,300 L66,272 L92,264" />
+              <path d="M266,20 L254,48 L228,56" />
+            </g>
+          </svg>
+          <!-- 6x7 日历网格（app.js 按真实数据重绘） -->
+          <div class="month-calendar" id="month-calendar"></div>
+          <!-- 周期计划图例 -->
+          <div class="cal-cycle-legend" id="cal-cycle-legend" hidden></div>
+          <!-- 窗边细节：角花 / 栖蝶 / 飞鸟 / 藤蔓 / 落款印 / 垂花枝 / 蜻蜓 / 风铃 -->
+          <svg class="win-flourish wf-tl" viewBox="0 0 60 60" aria-hidden="true"><use href="#ico-flourish" /></svg>
+          <svg class="win-flourish wf-tr" viewBox="0 0 60 60" aria-hidden="true"><use href="#ico-flourish" /></svg>
+          <svg class="win-flourish wf-br" viewBox="0 0 60 60" aria-hidden="true"><use href="#ico-flourish" /></svg>
+          <svg class="win-flourish wf-bl" viewBox="0 0 60 60" aria-hidden="true"><use href="#ico-flourish" /></svg>
+          <svg class="win-butterfly" viewBox="0 0 60 40" aria-hidden="true"><use href="#ico-butterfly" /></svg>
+          <svg class="win-birds" viewBox="0 0 160 70" aria-hidden="true"><use href="#ico-birds" /></svg>
+          <svg class="win-vine" viewBox="0 0 40 260" aria-hidden="true"><use href="#ico-vine" /></svg>
+          <svg class="win-seal" viewBox="0 0 80 110" aria-hidden="true"><use href="#ico-win-seal" /></svg>
+          <svg class="win-branch" viewBox="0 0 140 90" aria-hidden="true"><use href="#ico-branch" /></svg>
+          <svg class="win-dragonfly" viewBox="0 0 80 40" aria-hidden="true"><use href="#ico-dragonfly" /></svg>
+          <svg class="win-bell" viewBox="0 0 50 110" aria-hidden="true"><use href="#ico-bell" /></svg>
+        </div>
+        <!-- 点击日期格后从左侧滑入的旧账本（旧纸账页：当日全部任务原文 + 状态） -->
+        <aside class="month-scroll" id="month-scroll">
+          <h3 class="ms-title" id="ms-title">旧账本</h3>
+          <p class="ms-work" id="ms-work">当日寸阴 0分</p>
+          <ul class="ms-list" id="ms-list"></ul>
+          <p class="ms-summary" id="ms-summary" hidden></p>
+          <p class="ms-empty" id="ms-empty" hidden>这日无事，且听风吟</p>
+          <button class="ms-close" id="ms-close" title="合上账本">合上</button>
+        </aside>
+      </section>
+
+      <!-- ══ 总览视图：功过格（周/月完成进度总结可视化） ══ -->
+      <section class="view view-report" data-view-panel="report">
+        <header class="view-head">
+          <div class="today-title">
+            <h1 class="view-title">功过格</h1>
+            <p class="today-caption" id="report-caption">丙午年 · 功过自省</p>
+          </div>
+        </header>
+
+        <!-- 本月墨迹格 -->
+        <div class="report-card">
+          <h3 class="report-card-title">本月墨迹 · <span id="report-month-label">八月</span></h3>
+          <div class="report-month-grid" id="report-month-grid"></div>
+          <p class="report-card-note">格内「成/总」+墨块高低=当日进度 · 点击看当日账 · 朱框=今日</p>
+        </div>
+
+        <!-- 完成走势：范围/横轴/纵轴均可选（renderTrendCharts 统一渲染） -->
+        <div class="report-card">
+          <h3 class="report-card-title">完成走势</h3>
+          <div class="rt-controls" data-chart="comp">
+            <span class="rt-ctl-group">范围
+              <button data-k="range" data-v="30">近30日</button>
+              <button data-k="range" data-v="90" class="is-on">近90日</button>
+              <button data-k="range" data-v="180">近半年</button>
+              <button data-k="range" data-v="365">近一年</button>
+            </span>
+            <span class="rt-ctl-group">横轴
+              <button data-k="x" data-v="day" class="is-on">日</button>
+              <button data-k="x" data-v="week">周</button>
+              <button data-k="x" data-v="month">月</button>
+            </span>
+            <span class="rt-ctl-group">纵轴
+              <button data-k="y" data-v="pct" class="is-on">完成率%</button>
+              <button data-k="y" data-v="cnt">完成件数</button>
+            </span>
+            <span class="rt-ctl-group">定位
+              <input type="date" id="rt-jump-comp" class="rt-jump" title="跳到某一天并钉住" />
+            </span>
+          </div>
+          <div class="rt-chart">
+            <div class="rt-ylabels" id="rt-ylabels"><span>100%</span><span>50%</span><span>0%</span></div>
+            <div class="rt-scroll" id="rt-scroll">
+              <div class="rt-plot" id="rt-plot">
+                <div class="rt-inner" id="rt-inner">
+                  <svg id="rt-svg" viewBox="0 0 1260 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <span class="rt-today-dot" id="rt-today" hidden></span>
+                  <span class="rt-hover" id="rt-hover" hidden></span>
+                </div>
+                <span class="rt-tip" id="rt-tip" hidden></span>
+              </div>
+              <div class="rt-axis" id="rt-axis"></div>
+              <div class="rt-spacer"></div>
+            </div>
+          </div>
+          <div class="rt-detail" id="rt-detail" hidden></div>
+          <p class="report-card-note">选择范围与横纵轴单位 · 按住左滑回看 · 悬停读值 · 点选钉住当日账 · 滚轮横移</p>
+        </div>
+
+        <!-- 工时走势：范围/横轴/纵轴均可选；更高画布放大波动（竹青折线+面积） -->
+        <div class="report-card">
+          <h3 class="report-card-title">寸阴走势</h3>
+          <div class="rt-controls" data-chart="work">
+            <span class="rt-ctl-group">范围
+              <button data-k="range" data-v="30">近30日</button>
+              <button data-k="range" data-v="90" class="is-on">近90日</button>
+              <button data-k="range" data-v="180">近半年</button>
+              <button data-k="range" data-v="365">近一年</button>
+            </span>
+            <span class="rt-ctl-group">横轴
+              <button data-k="x" data-v="day" class="is-on">日</button>
+              <button data-k="x" data-v="week">周</button>
+              <button data-k="x" data-v="month">月</button>
+            </span>
+            <span class="rt-ctl-group">纵轴
+              <button data-k="y" data-v="min" class="is-on">分</button>
+              <button data-k="y" data-v="hour">时</button>
+            </span>
+            <span class="rt-ctl-group">定位
+              <input type="date" id="rt-jump-work" class="rt-jump" title="跳到某一天并钉住" />
+            </span>
+          </div>
+          <div class="rt-chart rt-chart-work">
+            <div class="rt-ylabels" id="rtw-ylabels"><span>--</span><span>--</span><span>0</span></div>
+            <div class="rt-scroll" id="rtw-scroll">
+              <div class="rt-plot" id="rtw-plot">
+                <div class="rt-inner" id="rtw-inner">
+                  <svg id="rtw-svg" viewBox="0 0 1260 160" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <span class="rt-today-dot" id="rtw-today" hidden></span>
+                  <span class="rt-hover" id="rtw-hover" hidden></span>
+                </div>
+                <span class="rt-tip" id="rtw-tip" hidden></span>
+              </div>
+              <div class="rt-axis" id="rtw-axis"></div>
+              <div class="rt-spacer"></div>
+            </div>
+          </div>
+          <div class="rt-detail" id="rtw-detail" hidden></div>
+          <p class="report-card-note">选择范围与横纵轴单位 · 点选数据点看所费寸阴 · 悬停读值 · 滚轮横移</p>
+        </div>
+
+        <!-- 本周七墨条 -->
+        <div class="report-card">
+          <h3 class="report-card-title">本周墨条</h3>
+          <div class="report-week-bars" id="report-week-bars"></div>
+        </div>
+
+        <!-- 统计总账 -->
+        <div class="report-card">
+          <h3 class="report-card-title">统计总账</h3>
+          <ul class="report-stats" id="report-stats"></ul>
+        </div>
+      </section>
+
+      <!-- ══ 周期计：定周期计划 ══ -->
+      <section class="view view-cycle" data-view-panel="cycle">
+        <header class="view-head">
+          <div class="today-title">
+            <h1 class="view-title">周期计</h1>
+            <p class="today-caption" id="cycle-caption">定周期计划 · 以时为约</p>
+          </div>
+          <div class="month-nav">
+            <button class="nav-arrow" id="cycle-cal-prev" title="上一月">‹</button>
+            <button class="nav-today" id="cycle-cal-today">回本月</button>
+            <button class="nav-arrow" id="cycle-cal-next" title="下一月">›</button>
+          </div>
+        </header>
+        <!-- 周期计专属月历 -->
+        <div class="cycle-calendar-wrap" id="cycle-calendar-wrap">
+          <div class="cycle-calendar-grid" id="cycle-calendar-grid"></div>
+          <div class="cal-cycle-legend" id="cycle-cal-legend" hidden></div>
+        </div>
+        <div class="cycle-divider"></div>
+        <ul class="cycle-list" id="cycle-list"></ul>
+        <button class="btn-bamboo add-btn" id="add-cycle" title="添一项周期计划">
+          <span class="add-plus">＋</span> 添周期计
+        </button>
+        <p class="empty-hint" id="cycle-empty" hidden>
+          未有周期之约，浮生且从容
+        </p>
+      </section>
+
+      <!-- ══ 设置：藏 · 数据居所（打包版可用；浏览器预览显示提示） ══ -->
+      <section class="view view-settings" data-view-panel="settings">
+        <header class="view-head">
+          <div class="today-title">
+            <h1 class="view-title">藏 · 设置</h1>
+            <p class="today-caption" id="settings-caption">数据居所 · 照片与音效</p>
+          </div>
+        </header>
+
+        <div class="report-card">
+          <h3 class="report-card-title">数据保存位置</h3>
+          <p class="settings-path" id="set-data-path">…</p>
+          <p class="settings-note">账本（data.json）默认存在软件所在目录；也可另择一处安放，随时可换。</p>
+          <div class="settings-actions">
+            <button class="btn-bamboo" id="set-data-pick">选择文件夹</button>
+            <button class="btn-bamboo" id="set-data-default">恢复默认</button>
+          </div>
+        </div>
+
+        <div class="report-card">
+          <h3 class="report-card-title">照片夹 · 开场展示</h3>
+          <p class="settings-path" id="set-photos-path">未设置 · 用内置照片</p>
+          <div class="settings-actions">
+            <button class="btn-bamboo" id="set-photos-pick">选择文件夹</button>
+            <button class="btn-bamboo" id="set-photos-clear">清除</button>
+          </div>
+        </div>
+
+        <div class="report-card">
+          <h3 class="report-card-title">音效夹 · 启动音效</h3>
+          <p class="settings-path" id="set-sounds-path">未设置 · 用内置音效</p>
+          <p class="settings-note">放 mp3 / wav / ogg 皆可，启动时随机播放，随时可换。</p>
+          <div class="settings-actions">
+            <button class="btn-bamboo" id="set-sounds-pick">选择文件夹</button>
+            <button class="btn-bamboo" id="set-sounds-clear">清除</button>
+          </div>
+        </div>
+
+        <p class="report-card-note" id="settings-browser-note" hidden>当前为浏览器预览：以上设置在打包后的软件中可用。</p>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       诗签飘带：右上角，每日轮换（第四步按日期种子轮换诗句）
+       ══════════════════════════════════════════════════════════ -->
+  <div class="poem-wrap" id="poem-ribbon">
+    <div class="poem-ribbon">
+      <span class="poem-seal">浮生</span>
+      <p class="poem-text">水光潋滟晴方好</p>
+      <p class="poem-text">山色空蒙雨亦奇</p>
+      <span class="poem-src">—— 苏轼 · 饮湖上初晴后雨</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       秉烛 · 谋明日：空白竹简抽屉（右侧滑出，第三步接入写入逻辑）
+       ══════════════════════════════════════════════════════════ -->
+  <div class="drawer-mask" id="drawer-mask"></div>
+  <aside class="scroll-drawer" id="scroll-drawer">
+    <div class="drawer-roller"></div>
+    <div class="drawer-head">
+      <h2 class="drawer-title">秉烛 · 谋明日</h2>
+      <p class="drawer-caption">竹简一封，寄与明天的自己 · 明早自动送达</p>
+    </div>
+    <div class="drawer-body">
+      <ul class="tomorrow-list" id="tomorrow-list"></ul>
+      <p class="tomorrow-empty" id="tomorrow-empty" hidden>明日无事，且听风吟</p>
+      <!-- 逐枚录入 -->
+      <div class="tomorrow-add">
+        <input id="tomorrow-input" maxlength="60" placeholder="写下一件明天要做的事…" />
+        <button class="btn-bamboo" id="tomorrow-add-btn">添</button>
+      </div>
+    </div>
+    <div class="drawer-actions">
+      <button class="btn-bamboo" id="drawer-close">收卷</button>
+      <button class="btn-cinnabar" id="drawer-save">封缄 · 存</button>
+    </div>
+    <div class="drawer-roller"></div>
+  </aside>
+
+  <!-- ══════════════════════════════════════════════════════════
+       字体异步加载
+       ══════════════════════════════════════════════════════════ -->
+  <script>
+  /* 正文「霞鹜文楷」与标题「演示悠然小楷」均异步加载：
+   * 加载完成前使用系统楷体（同为楷书风格、字宽接近，切换几乎无重排），
+   * 全部子集就绪后一次性切换字体，杜绝文字闪烁；
+   * 网络失败则永久停留在系统楷体。第五步打包 exe 时改为优先读本地字体文件。 */
+  (function () {
+    'use strict';
+    /** @type {Object<string, string[]>} 候选字体样式表（国内镜像优先，逐个尝试） */
+    var SOURCES = {
+      body: [
+        'assets/fonts/lxgw.css',
+        'https://registry.npmmirror.com/lxgw-wenkai-webfont/1.7.0/files/style.css',
+        'https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css'
+      ],
+      title: [
+        'assets/fonts/yryx.css',
+        'https://cdn.jsdelivr.net/npm/cn-fontsource-slideyouran-regular@1.0.3/font.min.css'
+      ]
+    };
+
+    /**
+     * 注入样式表
+     * @param {string} url
+     * @returns {Promise<boolean>} 是否加载成功（8 秒超时兜底，网络悬挂也不会阻塞界面）
+     */
+    function addStylesheet(url) {
+      return new Promise(function (resolve) {
+        var link = document.createElement('link');
+        var done = false;
+        /** @param {boolean} ok */
+        var finish = function (ok) {
+          if (!done) { done = true; resolve(ok); }
+        };
+        link.rel = 'stylesheet';
+        link.href = url;
+        link.onload = function () { finish(true); };
+        link.onerror = function () { finish(false); };
+        window.setTimeout(function () { finish(false); }, 8000);
+        document.head.appendChild(link);
+      });
+    }
+
+    /**
+     * 依次尝试候选源，首个成功即返回
+     * @param {string[]} list
+     * @returns {Promise<boolean>}
+     */
+    function loadFrom(list) {
+      return list.reduce(function (p, url) {
+        return p.then(function (ok) { return ok ? true : addStylesheet(url); });
+      }, Promise.resolve(false));
+    }
+
+    /**
+     * 用整页真实文本触发该字体的子集下载，全部就绪后才整体切换，避免闪烁
+     * @param {string} family 字体族名
+     * @param {string} text   用于触发子集加载的样本文本
+     * @param {string} htmlClass 就绪后加到 <html> 上的类名
+     */
+    function applyWhenReady(family, text, htmlClass) {
+      if (!text) return;
+      try {
+        document.fonts.load('400 20px "' + family + '"', text)
+          .then(function () { document.documentElement.classList.add(htmlClass); })
+          .catch(function () { /* 加载失败则维持系统楷体 */ });
+      } catch (e) { /* 内核不支持 FontFaceSet 时静默回退 */ }
+    }
+
+    var pageText = (document.body && document.body.textContent || '').slice(0, 600);
+    loadFrom(SOURCES.body).then(function (ok) {
+      if (ok) applyWhenReady('LXGW WenKai', pageText, 'font-body-ready');
+    });
+    loadFrom(SOURCES.title).then(function (ok) {
+      if (ok) applyWhenReady('slideyouran', pageText.slice(0, 120), 'font-title-ready');
+    });
+  })();
+  </script>
+
+  <!-- 第二步 · 粒子系统（启动油纸伞汇聚 + 西湖骤雨庆祝） -->
+  <script src="particles.js"></script>
+
+  <!-- 第三步 · 业务逻辑（app.js 接管视图切换、数据渲染与存储） -->
+  <script src="app.js"></script>
+
+  <!-- 浮生文库：白蛇台词 / 石头记 / 历代诗词数据（wenku.js + wenku-poems.js） -->
+  <script src="wenku.js"></script>
+  <script src="wenku-poems.js"></script>
+
+  <!-- 第四步 · 微交互（涟漪古筝 / 诗签轮换 / 拖拽倾斜 / 滚动错落） -->
+  <script src="microfx.js"></script>
+
+  <!-- 桌面浮窗 · 浮生今务（网页预览版：诗句/当前任务/计时/拖贴/点击开页） -->
+  <script src="pet.js"></script>
+</body>
+</html>

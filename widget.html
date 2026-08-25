@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>浮生今务</title>
+  <link rel="stylesheet" href="main.css" />
+  <style>
+    /* 桌面浮窗窗口：完全透明背景，不留纸色/噪点/晕染（否则整窗成一块大方块） */
+    html, body {
+      background: transparent !important;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100%;
+    }
+    body::before, body::after { display: none; }
+    /* 窗口收缩为卡片同尺寸（widget-main.js 按实测尺寸 setSize）：
+       卡片归零定位，窗口多大浮窗就多大——透明区不再挡文件拖动、贴边零空隙 */
+    #desk-pet {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    /* 位移类动画（pet-bob 上浮）与投影滤镜出盒会被窗口边缘裁掉 → 桌面版只留
+       入场缩放与点击蹦跳（transform 缩放不出盒） */
+    #desk-pet, #desk-pet:hover { filter: none; }
+    .pet-card { animation: pet-appear 0.8s var(--jelly) both; }
+  </style>
+</head>
+<body>
+  <div class="desk-pet" id="desk-pet" title="浮生今务">
+    <!-- 拖动与点击由 pet.js 延迟拖动接管（pointermove 位移>4px 才 startDragging；
+         不移位即点击），不再依赖 data-tauri-drag-region（其裸属性只在按中元素本身时生效） -->
+    <div class="pet-card">
+      <div class="pet-head">
+        <span class="pet-seal">今</span>
+        <span class="pet-title">浮生 · 今务</span>
+        <button class="pet-quit" id="pet-quit" title="退出软件">退</button>
+      </div>
+      <div class="pet-poem" id="pet-poem" title="点击换一句">
+        <p id="pet-poem-l1">浮生若梦</p>
+        <p id="pet-poem-l2">为欢几何</p>
+        <span class="pet-poem-src" id="pet-poem-src">—— 李白 · 春夜宴桃李园序</span>
+      </div>
+      <p class="pet-task is-empty" id="pet-task">今日无事，且听风吟</p>
+      <div class="pet-timer" id="pet-timer"><b>--:--</b><span>已计</span></div>
+      <div class="pet-ctrl">
+        <button class="pet-btn" id="pet-toggle" disabled>开始</button>
+        <button class="pet-btn" id="pet-finish" disabled>结束</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="wenku.js"></script>
+  <script src="wenku-poems.js"></script>
+  <script src="widget-main.js"></script>
+  <script src="pet.js"></script>
+</body>
+</html>

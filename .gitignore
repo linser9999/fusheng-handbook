@@ -1,0 +1,11 @@
+# 依赖包
+node_modules/
+
+# 编译输出产物
+target/
+dist/
+
+# IDE缓存
+.idea/
+.vscode/
+*.log

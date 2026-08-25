@@ -1,0 +1,13 @@
+{
+  "name": "fusheng-handbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "浮生 · 手账（Tauri 2.0 壳；前端为纯静态 HTML/CSS/JS）",
+  "scripts": {
+    "tauri": "tauri",
+    "build:dist": "node scripts/build-dist.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
